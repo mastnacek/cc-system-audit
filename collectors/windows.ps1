@@ -61,6 +61,7 @@ switch ($Krok) {
         "ceka aktualizaci podle posledniho hledani: $($r.Updates.Count) (vysledek $($r.ResultCode), 2 = uspech)"
         foreach ($u in $r.Updates) { "[$(if ($u.MsrcSeverity) {$u.MsrcSeverity} else {'bez zavaznosti'})] $($u.Title)" }
       }
+      $fixes = @(Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 5)  # slow too, so it runs while the job waits
       $done = Wait-Job $job -Timeout 60
       $rows = @(Receive-Job $job | ForEach-Object { [string]$_ })
       if (-not $done) { $script:Neuplne = 'Windows Update neodpovedel do 60 s, seznam cekajicich aktualizaci chybi' } elseif ($rows -contains 'STARE') { $script:Neuplne = 'Windows aktualizace dele nez 7 dni nehledaly, seznam muze byt neuplny' }
@@ -68,7 +69,7 @@ switch ($Krok) {
       $ubr = Get-Item "$env:SystemRoot\System32\ntoskrnl.exe"
       "sestaveni: 10.0.$(Get-Reg $CV 'CurrentBuild').$(Get-Reg $CV 'UBR'), jadro na disku z $($ubr.LastWriteTime.ToString('yyyy-MM-dd'))"
       'posledni nainstalovane:'
-      Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 5 | ForEach-Object { "$($_.HotFixID) $($_.Description) $(if ($_.InstalledOn) {$_.InstalledOn.ToString('yyyy-MM-dd')})" }
+      $fixes | ForEach-Object { "$($_.HotFixID) $($_.Description) $(if ($_.InstalledOn) {$_.InstalledOn.ToString('yyyy-MM-dd')})" }
     }
     if ($script:Neuplne) { Out-Na $script:Neuplne }
     Test-Item 'automaticke' {

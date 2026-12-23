@@ -17,6 +17,8 @@ Odpovídej jazykem uživatele. Postup drží nástroje pluginu `cc-system-audit`
 
 Po přerušení nebo zkrácení konverzace začni `audit_status`.
 
+Zmizí-li nástroje `audit_*` uprostřed auditu, skonči: řekni, které kroky jsou hotové, a ať uživatel spustí `/reload-plugins` a audit znovu. Nenahrazuj je vlastními příkazy, takový výsledek není audit.
+
 Když nástroj krok odmítne, oprav přesně to, co vypsal. Nikdy neměň verdikt nebo citaci jen proto, aby prošly: chybí-li důkaz, je správně `nezkontrolovano`.
 
 ## Jak hodnotit

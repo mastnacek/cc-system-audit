@@ -5,7 +5,7 @@ import type { Audit } from "../../types";
 import { parseCommand } from "../features/command/parse";
 import { collectError, compare, decide, fixError, makeTasks, newSteps, readSubmission, setStep } from "./engine";
 import { isQuoted, parseCollected, present, redact } from "./evidence";
-import { matchKev, parsePrograms, programSupport, recentWarnings, systemSupport } from "./intel";
+import { isOlder, matchKev, parsePrograms, programSupport, recentWarnings, systemSupport } from "./intel";
 import type { Product } from "./intel";
 import { parseTarget, shellFor, sshHint } from "./target";
 
@@ -136,6 +136,8 @@ test("end of support: the edition decides on Windows, the version on Linux", () 
 	const out = programSupport(products, parsePrograms(["Node.js\t18.1.0\tNode.js Foundation", "Neznámý\t1\t"]), false, "2026-12-23");
 	expect(out).toContain("PODPORA SKONČILA 2025-04-30, nejnovější v řadě 18.20.8");
 	expect(out).toContain("posouzeno 1 z 2");
+	expect([isOlder("3.12.10", "3.12.16"), isOlder("26.8.4.1", "26.8.3"), isOlder("26.8", "26.8")]).toEqual([true, false, false]);
+	expect(matchKev([kev("Microsoft", "Microsoft")], parsePrograms(["Microsoft Visual C++\t8\tMicrosoft"]), false)).toContain("žádný");
 });
 
 test("NÚKIB warnings: recent only, without markup", () => {
@@ -151,4 +153,14 @@ test("the typed command", () => {
 	expect(parseCommand("ok vše")).toEqual({ druh: "ok", cisla: "vse" });
 	expect(parseCommand("ne 2")).toEqual({ druh: "ne", cisla: [2] });
 	for (const bad of ["ok", "ok x", "ok -1", "smaz"]) expect(parseCommand(bad).druh).toBe("chyba");
+});
+
+test("a full catalogue against hundreds of programs stays far under the engine's time limit", () => {
+	const list = Array.from({ length: 2500 }, (_, i) => kev(`Vendor${i % 300}`, `Product${i} Server`, `CVE-2026-${i}`));
+	const programs = parsePrograms(Array.from({ length: 3000 }, (_, i) => `Vendor${i % 300} Product${i} Server ${i}\t1.${i}\tVendor${i % 300} Inc.`));
+	const many: Product[] = Array.from({ length: 600 }, (_, i) => ({ name: `product${i}`, label: `Product${i}`, category: "app", releases: [{ name: "1", eolFrom: "2025-01-01", isEol: true }] }));
+	const from = Date.now();
+	expect(matchKev(list, programs, false)).toContain("ZKRÁCENO");
+	expect(programSupport(many, programs, false, "2026-12-23")).toContain("PODPORA SKONČILA");
+	expect(Date.now() - from < 3000).toBe(true);
 });
