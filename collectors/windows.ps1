@@ -166,7 +166,8 @@ switch ($Krok) {
       Get-CimInstance Win32_Service -ErrorAction Stop | Where-Object { $_.StartMode -eq 'Auto' -and $_.PathName -and $_.PathName -notmatch '^"?C:\\Windows\\' } | ForEach-Object {
         $exe = if ($_.PathName -match '^"([^"]+)"') { $Matches[1] } elseif ($_.PathName -match '^(.+?\.exe)') { $Matches[1] } else { $_.PathName }
         $sig = Get-AuthenticodeSignature -LiteralPath $exe
-        "$($_.Name) [$($_.State), $($_.StartName)] $exe | podpis: $($sig.Status) $(if ($sig.SignerCertificate) { ($sig.SignerCertificate.Subject -split ',')[0] })"
+        $since = (Get-Item -LiteralPath $exe).CreationTime
+        "$($_.Name) [$($_.State), $($_.StartName)] $exe | na disku od $(if ($since) { $since.ToString('yyyy-MM-dd') } else { 'neznamo' }) | podpis: $($sig.Status) $(if ($sig.SignerCertificate) { ($sig.SignerCertificate.Subject -split ',')[0] })"
       }
     } 90
     Test-Item 'ulohy' {
@@ -177,7 +178,14 @@ switch ($Krok) {
       foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce') {
         $i = Get-Item $k; if ($i) { foreach ($n in $i.GetValueNames()) { "$($k -replace ':.*\\', '\') $n = $($i.GetValue($n))" } }
       }
-      foreach ($d in "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup") { Get-ChildItem $d -File | Where-Object Name -ne 'desktop.ini' | ForEach-Object { "slozka Po spusteni: $($_.Name)" } }
+      foreach ($d in "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup") { Get-ChildItem $d -File | Where-Object Name -ne 'desktop.ini' | ForEach-Object {
+        $to = ''
+        if ($_.Extension -eq '.lnk') {
+          $l = (New-Object -ComObject WScript.Shell).CreateShortcut($_.FullName)
+          $to = " -> $($l.TargetPath) $($l.Arguments) | " + $(if (-not $l.TargetPath) { 'cil nezjisten' } elseif (-not (Test-Path -LiteralPath $l.TargetPath)) { 'cil NEEXISTUJE' } else { "podpis: $((Get-AuthenticodeSignature -LiteralPath $l.TargetPath).Status)" })
+        }
+        "slozka Po spusteni: $($_.Name)$to"
+      } }
       "AppInit_DLLs: $(Get-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Windows' 'AppInit_DLLs')  (prazdne = v poradku)"
       "Winlogon Shell: $(Get-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' 'Shell'), Userinit: $(Get-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' 'Userinit')"
       'IFEO Debugger:'; Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options' | ForEach-Object { $v = $_.GetValue('Debugger'); if ($v) { "$($_.PSChildName) -> $v" } }; '(konec)'
