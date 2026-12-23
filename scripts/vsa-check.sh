@@ -30,9 +30,30 @@ mapfile -t FILES < <(find hooks -type f \( -name '*.ts' -o -name '*.tsx' \) ! -n
 STR_RE='["'"'"']([^"'"'"']+)["'"'"']'
 IMPORT_GREP='(from[[:space:]]+|import\()["'"'"'][^"'"'"']+["'"'"']'
 
+# Čistý bash místo realpath/dirname: na Windows stojí každý spuštěný proces až stovky ms.
+normalize() { # $1=absolutní cesta s ./ a ../ -> výsledek v NORM
+  local part out=()
+  local IFS=/
+  for part in $1; do
+    case "$part" in
+      '' | .) ;;
+      ..) ((${#out[@]})) && unset "out[$((${#out[@]} - 1))]" ;;
+      *) out+=("$part") ;;
+    esac
+  done
+  NORM="/${out[*]}"
+}
+
+# Oba greppy jednou přes všechny soubory; řádky se rozdělí podle jména souboru.
+declare -A IMPORTS=() FETCHES=()
+if ((${#FILES[@]})); then
+  while IFS= read -r m; do IMPORTS["${m%%:*}"]+="${m#*:}"$'\n'; done < <(grep -HnoE "$IMPORT_GREP" "${FILES[@]}" || true)
+  while IFS= read -r m; do FETCHES["${m%%:*}"]+="${m#*:}"$'\n'; done < <(grep -HnF '$.http.fetch' "${FILES[@]}" || true)
+fi
+
 for file in "${FILES[@]}"; do
   abs="$ROOT/$file"
-  dir="$(dirname "$abs")"
+  dir="${abs%/*}"
 
   # Řez, ve kterém soubor leží (prázdné, pokud není pod hooks/features/<řez>/).
   slice=""
@@ -50,7 +71,7 @@ for file in "${FILES[@]}"; do
     spec="${BASH_REMATCH[1]}"
     [[ "$spec" == .* ]] || continue # jen relativní cesty (balíčky jako "claude-code" ignorujeme)
 
-    target="$(realpath -m "$dir/$spec")"
+    normalize "$dir/$spec"; target="$NORM"
     target="${target%.tsx}"; target="${target%.ts}"; target="${target%.js}"
 
     # 1) Řez nesmí záviset na jiném řezu. Proč: řez musí jít smazat jako celek
@@ -72,7 +93,7 @@ for file in "${FILES[@]}"; do
         report "$file" "$line" "shared importuje hooks/register ($spec)"
       fi
     fi
-  done < <(grep -noE "$IMPORT_GREP" "$file" || true)
+  done <<<"${IMPORTS[$file]:-}"
 
   # --- Pravidlo 3: síť patří jen sdílenému jádru ---------------------------
   # Proč: jedno místo pro HTTP (klíče, chyby, opakování, telemetrie); řezy volají
@@ -81,7 +102,7 @@ for file in "${FILES[@]}"; do
     while IFS= read -r match; do
       [[ -n "$match" ]] || continue
       report "$file" "${match%%:*}" 'použití "$.http.fetch" mimo hooks/shared (síť je úkol sdíleného jádra)'
-    done < <(grep -nF '$.http.fetch' "$file" || true)
+    done <<<"${FETCHES[$file]:-}"
   fi
 done
 
