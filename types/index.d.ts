@@ -35,6 +35,10 @@ export type Audit = {
 
 declare module "claude-code" {
 	interface PluginState {
-		"cc-system-audit": { audit: Shaped<Audit | null> };
+		"cc-system-audit": {
+			audit: Shaped<Audit | null>;
+			/** The panel waits for a second press before it approves every task. */
+			potvrdit: boolean;
+		};
 	}
 }

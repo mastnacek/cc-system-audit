@@ -6,12 +6,12 @@ Uživatel má vidět, že agent plní kroky tak, jak jsou popsané, a rozhodnout
 
 ## Co dělá
 
-- Panel `audit`: seznam kroků se stavem, po auditu úkoly s tlačítky Schválit, Nechat být, Schválit všechny, Opravit schválené.
+- Panel `audit`: seznam kroků se stavem, po auditu úkoly s tlačítky Schválit, Nechat být, Schválit všechny (až po potvrzení), Vzít zpět, Opravit schválené.
 - Řádek nad promptem s průběhem.
 
 ## Kontrakt
 
-- **Čte:** atom `audit`. **Píše:** jen rozhodnutí člověka o úkolech.
+- **Čte:** atomy `audit`, `potvrdit`. **Píše:** rozhodnutí člověka o úkolech a `potvrdit` (čeká se na druhé stisknutí).
 
 ## Nepatří sem
 

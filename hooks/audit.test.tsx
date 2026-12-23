@@ -128,6 +128,22 @@ test("an audit runs step by step, locks the shell, makes tasks and closes one on
 	expect((await h.tool.call({ tool: "Bash", command: "ls" })).deny).toBeUndefined();
 	expect(await call("audit_fix", { ukol: 1, akce: "zacit" })).toContain("neschválil");
 	const ui = await pane();
+	const task = /^1\. \[(\w+)\]/m;
+	const state = async () => task.exec(await call("audit_status"))?.[1];
+	await ui.press({ key: "vse" });
+	expect(await state()).toBe("navrzeno"); // the first press only asks
+	await ui.press({ key: "vse-ne" });
+	expect(await state()).toBe("navrzeno");
+	await ui.press({ key: "vse" });
+	await ui.press({ key: "vse-ano" });
+	expect(await state()).toBe("schvaleno");
+	await ui.press({ key: "zpet1" });
+	expect(await state()).toBe("navrzeno");
+	await command("ok 1");
+	await command("ne vse");
+	expect(await state()).toBe("odmitnuto");
+	await command("ok 1");
+	await ui.press({ key: "zpet1" });
 	await ui.press({ key: "ano1" });
 	await ui.press({ key: "opravit" });
 	await ui.unmount();

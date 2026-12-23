@@ -12,7 +12,7 @@ Say "zkontroluj tento počítač" or "udělej audit spravce@192.168.0.10", or ru
 |---|---|
 | `/system-audit` | opens the panel |
 | `/system-audit ok 1 3`, `ok vse` | approves repair tasks |
-| `/system-audit ne 2` | declines a task |
+| `/system-audit ne 2`, `ne vse` | declines tasks, approved ones too |
 | `/system-audit stop` | drops a running audit and unlocks the shell |
 
 ## The procedure
@@ -22,7 +22,7 @@ Eleven steps, 31 checks, always in this order: identity, updates, vulnerabilitie
 - **Evidence** is collected by fixed read-only scripts (`collectors/`), run by the plugin. While the audit runs, the agent's own Bash, PowerShell, Edit and Write are locked.
 - **Each step must answer every check** as `ok`, `nalez` (finding), `nezkontrolovano` (not checked) or `netyka_se` (not applicable). A quote is compared with the evidence word for word. Where the evidence is incomplete, `ok` is refused.
 - **Findings** carry severity, evidence, impact, steps, command, way back and how to verify. After the audit they become tasks.
-- **Only you approve tasks**, in the panel or by the command. A task closes only after the check was run again.
+- **Only you approve tasks**, in the panel or by the command. Approving all asks for confirmation, and an approval can be taken back until the repair starts. A task closes only after the check was run again.
 - **The next audit** of the same machine says what is new, what stays and what was fixed.
 
 Reports and evidence are kept in `~/.claude/system-audit/<machine>/<time>/`.

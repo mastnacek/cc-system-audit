@@ -3,7 +3,7 @@
 import { expect, test } from "claude-code/testing";
 import type { Audit } from "../../types";
 import { parseCommand } from "../features/command/parse";
-import { collectError, compare, decide, fixError, makeTasks, newSteps, readSubmission, setStep } from "./engine";
+import { collectError, compare, decide, fixError, makeTasks, newSteps, readSubmission, setStep, setTask, withdraw } from "./engine";
 import { isQuoted, parseCollected, present, redact } from "./evidence";
 import { isOlder, matchKev, parsePrograms, programSupport, recentWarnings, systemSupport } from "./intel";
 import type { Product } from "./intel";
@@ -97,7 +97,11 @@ test("findings become tasks, the worst first, and only an approved one may start
 	expect(ok.ukoly.map((t) => t.stav)).toEqual(["schvaleno", "navrzeno"]);
 	expect(fixError(ok.ukoly[0], "zacit")).toBeUndefined();
 	expect(fixError(ok.ukoly[0], "hotovo")).toContain("ověření");
-	expect(decide(ok, "vse", false).ukoly.map((t) => t.stav)).toEqual(["schvaleno", "odmitnuto"]);
+	expect(decide(ok, "vse", false).ukoly.map((t) => t.stav)).toEqual(["odmitnuto", "odmitnuto"]);
+	expect(withdraw(ok, "vse").ukoly.map((t) => t.stav)).toEqual(["navrzeno", "navrzeno"]);
+	// A repair under way is not called off by either.
+	const running = setTask(ok, 1, { stav: "probiha" });
+	expect([decide(running, "vse", false), withdraw(running, [1])].map((x) => x.ukoly[0]?.stav)).toEqual(["probiha", "probiha"]);
 });
 
 test("the next audit says what is new, what stays and what is gone", () => {

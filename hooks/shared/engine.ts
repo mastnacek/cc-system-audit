@@ -101,8 +101,11 @@ export const DONE: readonly TaskStatus[] = ["hotovo", "odmitnuto", "nejde"];
 
 /** The person's decision. Only the panel and the typed command call this; no tool of the model does. */
 export function decide(a: Audit, cisla: readonly number[] | "vse", approve: boolean): Audit {
-	return { ...a, ukoly: a.ukoly.map((t) => ((cisla === "vse" ? t.stav === "navrzeno" : cisla.includes(t.cislo) && (t.stav === "navrzeno" || t.stav === "schvaleno" || t.stav === "odmitnuto" || t.stav === "nejde")) ? { ...t, stav: approve ? "schvaleno" : "odmitnuto" } : t)) };
+	return { ...a, ukoly: a.ukoly.map((t) => ((cisla === "vse" ? t.stav === "navrzeno" || (!approve && t.stav === "schvaleno") : cisla.includes(t.cislo) && (t.stav === "navrzeno" || t.stav === "schvaleno" || t.stav === "odmitnuto" || t.stav === "nejde")) ? { ...t, stav: approve ? "schvaleno" : "odmitnuto" } : t)) };
 }
+
+/** Takes an approval back: the task waits for a decision again. A task already under way stays. */
+export const withdraw = (a: Audit, cisla: readonly number[] | "vse"): Audit => ({ ...a, ukoly: a.ukoly.map((t) => (t.stav === "schvaleno" && (cisla === "vse" || cisla.includes(t.cislo)) ? { ...t, stav: "navrzeno" } : t)) });
 
 export type FixAction = "zacit" | "overit" | "hotovo" | "nejde";
 
