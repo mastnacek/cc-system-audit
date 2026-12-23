@@ -33,15 +33,18 @@ function ssh(t: { host: string; port?: string }, command: string): string[] {
 	return ["ssh", ...opts, ...(t.port ? ["-p", t.port] : []), "--", t.host, command];
 }
 
+/** Runs a PowerShell script from standard input on this computer. */
+export const LOCAL_PS: string[] = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", PS_READ];
+
 /** The command that runs a collector read from standard input. */
 export function shellFor(t: Target, os: Os): string[] {
 	if (os === "windows") {
 		return t.druh === "ssh"
 			? ssh(t, `powershell -NoProfile -NonInteractive -Command "${PS_READ}"`)
-			: ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", PS_READ];
+			: LOCAL_PS;
 	}
 	if (t.druh === "ssh") return ssh(t, "sh -s");
-	if (t.druh === "wsl") return ["wsl.exe", "-d", t.nazev, "--", "sh", "-s"];
+	if (t.druh === "wsl") return ["wsl.exe", "-d", t.nazev, "-u", "root", "--", "sh", "-s"];
 	return ["sh", "-s"];
 }
 

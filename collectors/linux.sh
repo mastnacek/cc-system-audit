@@ -127,5 +127,18 @@ stopy)
   elif [ $ROOT = 1 ] && [ -r /var/log/auth.log ]; then { grep -cE 'Failed password' /var/log/auth.log; tail -5 /var/log/auth.log; } | s
   else na "zaznamy precte jen spravce nebo skupina adm"; fi
   ;;
+vykon)
+  c hardware
+  { if has lscpu; then lscpu | grep -E '^(Model name|CPU\(s\)|Core\(s\)|Thread|CPU max MHz|Socket)'; else grep -m1 'model name' /proc/cpuinfo; echo "vlaken: $(grep -c ^processor /proc/cpuinfo)"; fi
+    grep MemTotal /proc/meminfo; if [ $ROOT = 1 ] && has dmidecode; then $R dmidecode -t memory | grep -E '^[[:space:]]*(Maximum Capacity|Number Of Devices|Size|Speed|Configured|Locator|Part Number)'; else echo "moduly pameti: nezjisteno (spravce a dmidecode)"; fi
+    has lspci && lspci | grep -Ei 'vga|3d|display'; has nvidia-smi && nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader; has lsblk && lsblk -dno NAME,ROTA,SIZE,MODEL | sed 's/^/disk (nazev, 1=plotny, velikost, model): /'; } | s 80
+  c zatizeni
+  { uptime; if [ -r /proc/pressure/cpu ]; then for p in cpu memory io; do echo "tlak $p: $(head -1 /proc/pressure/$p)"; done; fi
+    if has vmstat; then vmstat 1 6; else head -1 /proc/stat; sleep 5; head -1 /proc/stat; fi; free -m || head -5 /proc/meminfo; echo "nejvic pameti:"; ps -eo rss,comm | sort -rn | head -8; echo "nejvic procesoru od startu procesu:"; ps -eo pcpu,comm | sort -rn | head -6; has nvidia-smi && nvidia-smi --query-gpu=utilization.gpu,memory.used,temperature.gpu --format=csv,noheader; } | s 70
+  c nastaveni
+  { echo "rizeni taktu: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor || echo nezjisteno)"; echo "swappiness: $(cat /proc/sys/vm/swappiness)"; echo "swap:"; cat /proc/swaps; has systemctl && echo "fstrim.timer: $(systemctl is-enabled fstrim.timer)"
+    for z in /sys/class/thermal/thermal_zone*; do [ -r $z/temp ] && echo "teplota $(cat $z/type): $(($(cat $z/temp) / 1000)) C"; done; has systemctl && { echo "sluzby v chybe:"; systemctl --failed --no-legend --no-pager; has systemd-analyze && echo "start: $(systemd-analyze | head -1)"; }
+    $R dmesg | grep -iE 'out of memory|oom-kill|I/O error|throttl|machine check' | tail -8; echo "(konec)"; } | s 60
+  ;;
 esac
 echo "@@END"

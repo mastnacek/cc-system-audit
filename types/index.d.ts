@@ -12,6 +12,9 @@ export type StepState = { id: string; stav: StepStatus; kontroly: CheckResult[];
 export type Task = { cislo: number; krok: string; nalez: Finding; stav: TaskStatus; poznamka?: string; vysledek?: string };
 export type Change = { kontrola: string; zmena: "nove" | "trva" | "vyreseno" };
 
+/** The elevated collector: its process and the folder it writes to. */
+export type Elevated = { pid: number; slozka: string };
+
 /** One audit of one machine, from the first step to the last fixed task. */
 export type Audit = {
 	id: string;
@@ -26,6 +29,8 @@ export type Audit = {
 	souhrn?: string;
 	zmeny?: Change[];
 	predchozi?: string;
+	/** Where the collector running with administrator rights leaves its evidence. */
+	spravce?: Elevated;
 };
 
 declare module "claude-code" {

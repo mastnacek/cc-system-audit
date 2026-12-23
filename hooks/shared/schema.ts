@@ -57,7 +57,15 @@ export const STEPS: readonly Step[] = [
 		k("sit", "Síť", "Nejsou změněné hosts, DNS nebo proxy? Kam vedou spojení?"),
 		k("udalosti", "Události", "Jsou v záznamech útoky, nové služby nebo mazání stop?"),
 	] },
+	{ id: "vykon", nazev: "Hardware a výkon", kontroly: [
+		k("hardware", "Hardware", "Jaký je procesor, paměť, grafika a disky a co z toho stroj brzdí?"),
+		k("zatizeni", "Zatížení", "Co teď vytěžuje procesor, paměť, disk a grafiku?"),
+		k("nastaveni", "Nastavení a chyby", "Brzdí stroj nastavení, ovladače, přehřívání nebo chyby hardwaru?"),
+	] },
 ];
+
+/** Steps that read more with administrator rights. `vykon` measures the load, so it runs alone and in its turn. */
+export const ADMIN_STEPS: readonly string[] = ["identita", "ochrana", "ucty", "pristup", "autostart", "data", "stopy"];
 
 export const VERDICTS: readonly Verdict[] = ["ok", "nalez", "nezkontrolovano", "netyka_se"];
 export const SEVERITIES: readonly Severity[] = ["kriticka", "vysoka", "stredni", "nizka"];

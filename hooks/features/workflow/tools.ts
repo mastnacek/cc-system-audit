@@ -8,8 +8,8 @@ const krok = { type: "string", enum: STEPS.map((s) => s.id) };
 export const TOOLS = [
 	{
 		name: "audit_start",
-		description: "Start a security audit of one machine: this computer or one reached over SSH. Collectors are fixed read-only scripts run by the plugin (with passwordless sudo where the account has it). Opens the step panel. Until audit_finish, Bash, PowerShell, Edit and Write are locked.",
-		inputSchema: { type: "object", properties: { cil: text("local | user@host | user@host:port | wsl:Distribution"), znovu: { type: "boolean", description: "Drop an unfinished audit and start over. Only when the user asked for it." } }, required: ["cil"] },
+		description: "Start a security audit of one machine: this computer or one reached over SSH. Collectors are fixed read-only scripts run by the plugin with administrator rights: on this Windows computer the person confirms one UAC prompt (tell them before the call), WSL runs as root, over SSH root or passwordless sudo is needed. Opens the step panel. Until audit_finish, Bash, PowerShell, Edit and Write are locked.",
+		inputSchema: { type: "object", properties: { cil: text("local | user@host | user@host:port | wsl:Distribution"), znovu: { type: "boolean", description: "Drop an unfinished audit and start over. Only when the user asked for it." }, bez_spravce: { type: "boolean", description: "Incomplete audit without administrator rights. Only when the user explicitly asked for it." } }, required: ["cil"] },
 	},
 	{
 		name: "audit_collect",

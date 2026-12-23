@@ -17,7 +17,7 @@ Say "zkontroluj tento počítač" or "udělej audit spravce@192.168.0.10", or ru
 
 ## The procedure
 
-Ten steps, 28 checks, always in this order: identity, updates, vulnerabilities, end of support, protection, accounts, network access, autostart, data and backups, traces of compromise.
+Eleven steps, 31 checks, always in this order: identity, updates, vulnerabilities, end of support, protection, accounts, network access, autostart, data and backups, traces of compromise, hardware and performance.
 
 - **Evidence** is collected by fixed read-only scripts (`collectors/`), run by the plugin. While the audit runs, the agent's own Bash, PowerShell, Edit and Write are locked.
 - **Each step must answer every check** as `ok`, `nalez` (finding), `nezkontrolovano` (not checked) or `netyka_se` (not applicable). A quote is compared with the evidence word for word. Where the evidence is incomplete, `ok` is refused.
@@ -27,9 +27,17 @@ Ten steps, 28 checks, always in this order: identity, updates, vulnerabilities, 
 
 Reports and evidence are kept in `~/.claude/system-audit/<machine>/<time>/`.
 
+## Administrator rights
+
+An audit without them misses too much, so it does not start unless you ask for an incomplete one.
+
+- **This Windows computer:** Windows shows one Yes/No prompt. Only the collector script gets the rights, after its SHA-256 was checked again; the agent never does. It writes its output to a folder that you can read and only administrators can write, and ends.
+- **WSL:** the collector runs as root.
+- **SSH:** see below.
+
 ## Remote machines
 
-SSH uses your keys and `~/.ssh/config`. The plugin never enters a password and never accepts an unknown host key: connect once by hand first and check the fingerprint. The remote side needs `sh` (Linux, DSM) or PowerShell (Windows); nothing is installed there. Without administrator rights some checks end as not checked. On Linux passwordless `sudo -n` is used when the account has it.
+SSH uses your keys and `~/.ssh/config`. The plugin never enters a password and never accepts an unknown host key: connect once by hand first and check the fingerprint. The remote side needs `sh` (Linux, DSM) or PowerShell (Windows); nothing is installed there. The account needs root or passwordless sudo; when it has neither, the audit does not start and says how to allow sudo for the time of the audit.
 
 ## What leaves the computer
 

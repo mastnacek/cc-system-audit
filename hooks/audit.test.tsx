@@ -6,16 +6,17 @@ import { STEPS } from "./shared/schema";
 const P = "mcp__cc-system-audit__";
 const clean = (p: string) => p.replace(/\\/g, "/").replace(/^[A-Za-z]:/, "");
 
-type World = { files: Record<string, string>; broken: Set<string>; fixed: boolean; argv: string[][]; panes: string[]; prompts: string[]; tools: string[] };
+type World = { files: Record<string, string>; uac: boolean; broken: Set<string>; fixed: boolean; argv: string[][]; panes: string[]; prompts: string[]; tools: string[]; elevated: string[] };
 
 function world(on: never): World {
-	const w: World = { files: {}, broken: new Set(), fixed: false, argv: [], panes: [], prompts: [], tools: [] };
+	const w: World = { files: {}, uac: true, broken: new Set(), fixed: false, argv: [], panes: [], prompts: [], tools: [], elevated: [] };
 	const hook = on as (event: string, fn: ($: never, e: never) => unknown) => void;
 	mock.clock(on, { now: Date.parse("2026-12-23T20:00:00Z") });
 	hook("env.get", (_$, e: { name: string }) => ({ value: { OS: "Windows_NT", USERPROFILE: "C:\\Users\\jan" }[e.name] }));
 	hook("fs.read", (_$, e: { path: string }) => {
 		const p = clean(e.path);
 		if (p.endsWith("/collectors/windows.ps1")) return { value: "# script" };
+		if (p.endsWith("/collectors/spravce.ps1")) return { value: "# spravce" };
 		const key = p.replace(/\/[^/]+\/\.\.\//, "/");
 		if (!(key in w.files)) throw new Error("ENOENT");
 		return { value: w.files[key] };
@@ -32,7 +33,12 @@ function world(on: never): World {
 	}));
 	hook("process.run", (_$, e: { argv: string[]; init?: { stdin?: string } }) => {
 		w.argv.push(e.argv);
-		const krok = /\$Krok='(\w+)'/.exec(e.init?.stdin ?? "")?.[1] ?? "";
+		const stdin = e.init?.stdin ?? "";
+		const out = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: "", isStdoutTruncated: false, isStderrTruncated: false } });
+		if (stdin.startsWith("$Skript=")) return out(w.uac ? "SPUSTENO 77 C:\\ProgramData\\cc-system-audit-0\n" : "ODMITNUTO zruseno uzivatelem\n");
+		if (stdin.startsWith("Remove-Item")) return out("");
+		const krok = /(?:\$Krok=|audit-0' )'(\w+)(?:\.txt)?'/.exec(stdin)?.[1] ?? "";
+		if (stdin.includes("audit-0'")) w.elevated.push(krok);
 		const step = STEPS.find((s) => s.id === krok);
 		const body = krok === "zranitelnosti" || krok === "podpora"
 			? "@@LOCAL programy\nTajnyProgram\t1.0\tFirma\n@@LOCAL system\nID=windows\nBUILD=10.0.26100\nVERSION_ID=24H2\nEDITION=Professional\n"
@@ -107,7 +113,7 @@ test("an audit runs step by step, locks the shell, makes tasks and closes one on
 			expect(await call("audit_submit", { krok: s.id, kontroly: [], nalezy: [] })).toContain("neodpovídá schématu");
 			const ui = await pane();
 			expect((await ui.find({ type: "Text", text: /▶ 1\. Identita systému · vyhodnocuji/ }))?.text).toBeDefined();
-			expect((await ui.find({ type: "Text", text: /☐ 10\. Stopy napadení/ }))?.text).toBeDefined();
+			expect((await ui.find({ type: "Text", text: /☐ 11\. Hardware a výkon/ }))?.text).toBeDefined();
 			await ui.unmount();
 		}
 		expect(await call("audit_submit", submission(s.id, evidence))).toContain("uzavřen");
@@ -116,7 +122,8 @@ test("an audit runs step by step, locks the shell, makes tasks and closes one on
 	expect(end).toContain("1. [navrzeno] (vysoka) Firewall je vypnutý");
 	const report = Object.entries(w.files).find(([p]) => p.endsWith("report.md"))?.[1] ?? "";
 	expect(report).toContain("### 1. Firewall je vypnutý");
-	expect(report).toContain("Zkontrolováno 28 z 28");
+	expect(report).toContain("Zkontrolováno 31 z 31");
+	expect(w.elevated).toEqual(["identita", "ochrana", "ucty", "pristup", "autostart", "data", "stopy"]);
 
 	expect((await h.tool.call({ tool: "Bash", command: "ls" })).deny).toBeUndefined();
 	expect(await call("audit_fix", { ukol: 1, akce: "zacit" })).toContain("neschválil");
@@ -136,6 +143,18 @@ test("an audit runs step by step, locks the shell, makes tasks and closes one on
 	expect(await call("audit_start", { cil: "local" })).toContain("Audit začal");
 	expect(await command("stop")).toContain("zrušen");
 	expect((await h.tool.call({ tool: "Bash", command: "ls" })).deny).toBeUndefined();
+});
+
+test("without administrator rights the audit starts only when the person asks for an incomplete one", async ($, on) => {
+	const w = world(on as never);
+	w.uac = false;
+	const { h, call } = drive($);
+	await h.session.start({ cwd: "/", surface: "terminal", isInteractive: true });
+	expect(await call("audit_start", { cil: "local" })).toContain("klikne na Ano");
+	expect(await call("audit_collect", { krok: "identita" })).toContain("Žádný audit");
+	expect(await call("audit_start", { cil: "local", bez_spravce: true })).toContain("BEZ práv správce");
+	expect(await call("audit_collect", { krok: "identita" })).toContain("hodnota system");
+	expect(w.elevated).toEqual([]);
 });
 
 test("a step that cannot be collected ends as unchecked, never as ok", async ($, on) => {

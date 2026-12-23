@@ -8,12 +8,13 @@
 import type { EngineInterface, On } from "claude-code";
 import { atom, read, update } from "claude-code";
 import type { Audit, Task } from "../../../types";
+import { dropElevated, elevate, rightsFor } from "../../shared/admin";
 import { collect, detectOs } from "../../shared/collect";
 import { collectError, compare, currentStep, fixError, makeTasks, newSteps, readSubmission, setStep, setTask } from "../../shared/engine";
 import { isQuoted, present } from "../../shared/evidence";
 import type { Evidence } from "../../shared/evidence";
 import { counts } from "../../shared/report";
-import { STEPS, TOTAL_CHECKS, stepOf } from "../../shared/schema";
+import { ADMIN_STEPS, STEPS, TOTAL_CHECKS, stepOf } from "../../shared/schema";
 import { loadEvidence, openRepairs, previous, rootDir, save, saveEvidence } from "../../shared/store";
 import { parseTarget, slug, targetKey, targetName } from "../../shared/target";
 import { TOOLS } from "./tools";
@@ -60,12 +61,14 @@ export function registerWorkflow(on: On): void {
 		if ("chyba" in target) return refuse(target.chyba);
 		const os = await detectOs($, target);
 		if ("chyba" in os) return refuse(os.chyba);
+		const rights = await rightsFor($, target, os.os);
+		if ("chyba" in rights && field(e, "bez_spravce") !== true) return refuse(`${rights.chyba}\n\nNeúplný audit (bez_spravce) spusť jen když o něj uživatel výslovně požádá.`);
 		const now = new Date(await $.clock.now()).toISOString();
 		const id = now.slice(0, 19).replace(/[:T]/g, "-");
-		const a: Audit = { id, cil: targetName(target), os: os.os, slozka: `${await rootDir($)}/${slug(target)}/${id}`, zacatek: now.slice(0, 16).replace("T", " "), faze: "audit", kroky: newSteps(), ukoly: [] };
+		const a: Audit = { id, cil: targetName(target), os: os.os, slozka: `${await rootDir($)}/${slug(target)}/${id}`, zacatek: now.slice(0, 16).replace("T", " "), faze: "audit", kroky: newSteps(), ukoly: [], ...("spravce" in rights && rights.spravce ? { spravce: rights.spravce } : {}) };
 		await put($, a);
 		await $.ui.open({ id: PANE, title: "Audit systému" });
-		return say(`Audit začal: ${a.cil} (${a.os}, cíl ${targetKey(target)}). ${STEPS.length} kroků, ${TOTAL_CHECKS} kontrol, pořadí je pevné:\n${STEPS.map((s, i) => `${i + 1}. ${s.id} – ${s.nazev}: ${s.kontroly.map((c) => c.id).join(", ")}`).join("\n")}\n\nDalší: audit_collect krok=${STEPS[0]?.id}`);
+		return say(`Audit začal: ${a.cil} (${a.os}, cíl ${targetKey(target)}, ${"chyba" in rights ? "BEZ práv správce" : "s právy správce"}). ${STEPS.length} kroků, ${TOTAL_CHECKS} kontrol, pořadí je pevné:\n${STEPS.map((s, i) => `${i + 1}. ${s.id} – ${s.nazev}: ${s.kontroly.map((c) => c.id).join(", ")}`).join("\n")}\n\nDalší: audit_collect krok=${STEPS[0]?.id}`);
 	});
 
 	on("tool.call", { tool: "mcp__cc-system-audit__audit_collect" }, async ($, e) => {
@@ -76,7 +79,7 @@ export function registerWorkflow(on: On): void {
 		await put($, setStep(a, krok, { stav: "sbira" }));
 		let ev: Record<string, Evidence>;
 		try {
-			ev = await collect($, targetOf(a), a.os, krok);
+			ev = await collect($, targetOf(a), a.os, krok, a.spravce);
 			await saveEvidence($, a, krok, ev);
 		} catch (err) {
 			await update($, auditAtom, (x) => (x?.id === a.id ? setStep(x, krok, { stav: "ceka" }) : x));
@@ -110,7 +113,9 @@ export function registerWorkflow(on: On): void {
 		const souhrn = String(field(e, "souhrn") ?? "").trim();
 		if (souhrn === "") return refuse("Chybí souhrn.");
 		const before = await previous($, a.slozka);
-		const done: Audit = { ...a, faze: "opravy", souhrn, konec: new Date(await $.clock.now()).toISOString().slice(0, 16).replace("T", " "), ukoly: makeTasks(a), zmeny: compare(a, before), ...(before ? { predchozi: before.zacatek } : {}) };
+		const { spravce, ...rest } = a;
+		if (spravce) await dropElevated($, spravce);
+		const done: Audit = { ...rest, faze: "opravy", souhrn, konec: new Date(await $.clock.now()).toISOString().slice(0, 16).replace("T", " "), ukoly: makeTasks(a), zmeny: compare(a, before), ...(before ? { predchozi: before.zacatek } : {}) };
 		await put($, done);
 		const c = counts(done);
 		return say(`Audit uzavřen. Zkontrolováno ${c.overeno} z ${TOTAL_CHECKS}, nezkontrolováno ${c.nezkontrolovano}. Report: ${done.slozka}/report.md\nZměny od minula: ${done.zmeny?.map((z) => `${z.kontrola} ${z.zmena}`).join(", ") || (before ? "žádné" : "první audit tohoto stroje")}\n\nNové úkoly (čekají na schválení uživatelem v panelu nebo /system-audit ok <čísla>):\n${done.ukoly.map(taskLine).join("\n") || "žádné"}\n\nUživateli řekni verdikt, nejvážnější nálezy a co zkontrolováno nebylo. Nic neopravuj, dokud úkol neschválí.`);
@@ -131,7 +136,12 @@ export function registerWorkflow(on: On): void {
 			return say(`Úkol ${task.cislo}: ${task.nalez.nazev}\nCíl: ${a.cil}\nPostup:\n${o.postup.map((p, i) => `${i + 1}. ${p}`).join("\n")}${o.prikaz ? `\nPříkaz: ${o.prikaz}` : ""}${o.navrat ? `\nNávrat: ${o.navrat}` : ""}\nSprávce: ${o.spravce ? "ano (nemáš-li práva, dej příkaz uživateli)" : "ne"}\nOvěření: ${o.overeni}\n\nPo provedení: audit_fix ukol=${task.cislo} akce=overit`);
 		}
 		if (akce === "overit") {
-			const ev = await collect($, targetOf(a), a.os, task.krok);
+			const t = targetOf(a);
+			// A new UAC prompt: the first elevated collector ended with the audit. Declined, the evidence is just incomplete.
+			const r = t.druh === "local" && a.os === "windows" && ADMIN_STEPS.includes(task.krok) ? await elevate($, [task.krok]) : {};
+			const spravce = "spravce" in r ? r.spravce : undefined;
+			const ev = await collect($, t, a.os, task.krok, spravce);
+			if (spravce) await dropElevated($, spravce);
 			await saveEvidence($, a, name, ev);
 			const live = await read($, auditAtom);
 			if (live?.id !== a.id) return refuse("Mezitím začal jiný audit.");

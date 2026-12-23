@@ -1,11 +1,12 @@
 // collect.ts — runs one fixed collector script on the target and returns evidence for every check of a step.
 
 import type { EngineInterface } from "claude-code";
-import type { Os } from "../../types";
+import type { Elevated, Os } from "../../types";
+import { elevatedOutput } from "./admin";
 import { parseCollected, redact } from "./evidence";
 import type { Evidence } from "./evidence";
 import { intelFor } from "./intel";
-import { stepOf } from "./schema";
+import { ADMIN_STEPS, stepOf } from "./schema";
 import { rootDir } from "./store";
 import { probe, shellFor, sshHint } from "./target";
 import type { Target } from "./target";
@@ -31,7 +32,7 @@ export async function detectOs($: EngineInterface, t: Target): Promise<{ os: Os 
 	}
 }
 
-export async function collect($: EngineInterface, t: Target, os: Os, krok: string): Promise<Record<string, Evidence>> {
+export async function collect($: EngineInterface, t: Target, os: Os, krok: string, spravce?: Elevated): Promise<Record<string, Evidence>> {
 	const step = stepOf(krok);
 	if (!step) throw new Error(`neznámý krok ${krok}`);
 	const all = (reason: string): Record<string, Evidence> => Object.fromEntries(step.kontroly.map((c) => [c.id, { text: "", nedostupne: reason }]));
@@ -41,7 +42,9 @@ export async function collect($: EngineInterface, t: Target, os: Os, krok: strin
 	const head = os === "windows" ? `$Krok='${step.id}'\n` : `KROK=${step.id}\n`;
 	let raw: { stdout: string; stderr: string; exitCode: number };
 	try {
-		raw = await $.process.run(shellFor(t, os), { stdin: head + script, timeoutMs: 420_000 });
+		raw = spravce && ADMIN_STEPS.includes(step.id)
+			? { stdout: await elevatedOutput($, spravce, step.id), stderr: "sběrač s právy správce skončil bez výsledku", exitCode: 1 }
+			: await $.process.run(shellFor(t, os), { stdin: head + script, timeoutMs: 420_000 });
 	} catch (err) {
 		return all(`sběr selhal: ${redact(message(err)).slice(0, 300)}`);
 	}

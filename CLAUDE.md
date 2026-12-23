@@ -6,6 +6,7 @@ Bezpečnostní audit systému (Windows, Linux, NAS přes SSH) s postupem, který
 
 - Sběrače v `collectors/` jen čtou. `windows.ps1` je ASCII pro PowerShell 5.1, `linux.sh` POSIX sh (běží i na Synology).
 - `ok` nejde bez doslovné citace a nikdy u neúplného důkazu. Co se nepřečetlo, sběrač ohlásí `@@NA`.
+- Práva správce dostane jen `windows.ps1` přes `spravce.ps1` (jeden dotaz UAC, otisk SHA-256 znovu ověřený v procesu s právy), nikdy model. Bez práv se audit nespustí, leda na výslovné přání.
 - Úkoly schvaluje jen člověk (tlačítko nebo napsaný příkaz), žádný nástroj modelu.
 - Seznam programů (`@@LOCAL`) nejde modelu ani do sítě; veřejné seznamy se stahují celé.
 - SSH nikdy nepřijme neznámý klíč stroje ani se neptá na heslo.
@@ -44,4 +45,4 @@ types/index.d.ts      kontrakt $.state — jediné místo, kde se řezy potkají
 - `panel` — kroky a úkoly na obrazovce, schvalovací tlačítka, řádek nad promptem
 - `command` — `/system-audit`: panel, schválení, zrušení
 
-Ve `shared/`: `schema` (kroky a kontroly), `engine` (pravidla bez `$`), `evidence`, `intel` (KEV, endoflife.date, NÚKIB), `collect`, `target`, `store`, `report`.
+Ve `shared/`: `schema` (kroky a kontroly), `engine` (pravidla bez `$`), `evidence`, `admin` (práva správce), `intel` (KEV, endoflife.date, NÚKIB), `collect`, `target`, `store`, `report`.
