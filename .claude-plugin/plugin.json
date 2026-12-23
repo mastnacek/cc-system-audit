@@ -1,0 +1,10 @@
+{
+  "name": "cc-system-audit",
+  "version": "0.1.0",
+  "description": "Bezpečnostní audit systému (Windows, Linux, NAS přes SSH) s pevným postupem, živým seznamem kroků a úkoly k opravě",
+  "author": { "name": "mastnacek" },
+  "homepage": "https://github.com/mastnacek/cc-system-audit",
+  "repository": "https://github.com/mastnacek/cc-system-audit",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

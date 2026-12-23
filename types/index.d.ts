@@ -1,0 +1,35 @@
+// The plugin's type contract: every value it keeps in $.state, under its name.
+export type Os = "windows" | "linux";
+export type Severity = "kriticka" | "vysoka" | "stredni" | "nizka";
+export type Verdict = "ok" | "nalez" | "nezkontrolovano" | "netyka_se";
+export type StepStatus = "ceka" | "sbira" | "hodnoti" | "hotovo";
+export type TaskStatus = "navrzeno" | "schvaleno" | "odmitnuto" | "probiha" | "overuje" | "hotovo" | "nejde";
+
+export type CheckResult = { id: string; verdikt: Verdict; souhrn: string; dukaz: string };
+export type Fix = { postup: string[]; prikaz?: string; navrat?: string; overeni: string; spravce: boolean };
+export type Finding = { kontrola: string; nazev: string; zavaznost: Severity; dukaz: string; dopad: string; oprava: Fix };
+export type StepState = { id: string; stav: StepStatus; kontroly: CheckResult[]; nalezy: Finding[] };
+export type Task = { cislo: number; krok: string; nalez: Finding; stav: TaskStatus; poznamka?: string; vysledek?: string };
+export type Change = { kontrola: string; zmena: "nove" | "trva" | "vyreseno" };
+
+/** One audit of one machine, from the first step to the last fixed task. */
+export type Audit = {
+	id: string;
+	cil: string;
+	os: Os;
+	slozka: string;
+	zacatek: string;
+	konec?: string;
+	faze: "audit" | "opravy" | "zruseno";
+	kroky: StepState[];
+	ukoly: Task[];
+	souhrn?: string;
+	zmeny?: Change[];
+	predchozi?: string;
+};
+
+declare module "claude-code" {
+	interface PluginState {
+		"cc-system-audit": { audit: Shaped<Audit | null> };
+	}
+}

@@ -1,0 +1,51 @@
+# cc-system-audit
+
+A Claude Code plugin that audits the security of a whole system, not of a project: this computer (Windows, Linux) or a machine you reach over SSH (Synology NAS, server, another PC). The agent cannot skip a step, reorder steps or claim something without evidence, because the plugin's engine hooks hold the procedure, not the prompt. A panel shows the steps as a to-do list while they are being done, and every finding becomes a new to-do with a proposed fix that waits for your approval.
+
+The interface and reports are in Czech.
+
+## Use
+
+Say "zkontroluj tento počítač" or "udělej audit spravce@192.168.0.10", or run `/cc-system-audit:audit`.
+
+| Command | What it does |
+|---|---|
+| `/system-audit` | opens the panel |
+| `/system-audit ok 1 3`, `ok vse` | approves repair tasks |
+| `/system-audit ne 2` | declines a task |
+| `/system-audit stop` | drops a running audit and unlocks the shell |
+
+## The procedure
+
+Ten steps, 28 checks, always in this order: identity, updates, vulnerabilities, end of support, protection, accounts, network access, autostart, data and backups, traces of compromise.
+
+- **Evidence** is collected by fixed read-only scripts (`collectors/`), run by the plugin. While the audit runs, the agent's own Bash, PowerShell, Edit and Write are locked.
+- **Each step must answer every check** as `ok`, `nalez` (finding), `nezkontrolovano` (not checked) or `netyka_se` (not applicable). A quote is compared with the evidence word for word. Where the evidence is incomplete, `ok` is refused.
+- **Findings** carry severity, evidence, impact, steps, command, way back and how to verify. After the audit they become tasks.
+- **Only you approve tasks**, in the panel or by the command. A task closes only after the check was run again.
+- **The next audit** of the same machine says what is new, what stays and what was fixed.
+
+Reports and evidence are kept in `~/.claude/system-audit/<machine>/<time>/`.
+
+## Remote machines
+
+SSH uses your keys and `~/.ssh/config`. The plugin never enters a password and never accepts an unknown host key: connect once by hand first and check the fingerprint. The remote side needs `sh` (Linux, DSM) or PowerShell (Windows); nothing is installed there. Without administrator rights some checks end as not checked. On Linux passwordless `sudo -n` is used when the account has it.
+
+## What leaves the computer
+
+- The evidence goes to Claude, as anything the agent reads. Values that look like passwords and keys are hidden first.
+- The full list of installed programs does not: it is matched locally and only the matches are shown.
+- CISA KEV, endoflife.date and NÚKIB are downloaded as whole public lists, so no request says what you have installed.
+
+## Limits
+
+It reads configuration and state; it is not an antivirus, a penetration test or proof that a machine is clean. KEV names no versions, so matches are judged by the model. A compromised machine can lie to any script that runs on it. macOS is not supported.
+
+## Install
+
+```
+/plugin marketplace add mastnacek/cc-system-audit
+/plugin install cc-system-audit@cc-system-audit
+```
+
+MIT

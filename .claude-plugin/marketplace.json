@@ -1,0 +1,6 @@
+{
+  "name": "cc-system-audit",
+  "description": "Bezpečnostní audit systému s pevným postupem",
+  "owner": { "name": "mastnacek" },
+  "plugins": [{ "name": "cc-system-audit", "source": "./", "description": "Audit Windows, Linuxu a NAS přes SSH: pevné kroky, živý seznam úkolů, opravy po schválení" }]
+}
