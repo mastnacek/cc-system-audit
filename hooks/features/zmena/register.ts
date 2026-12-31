@@ -90,6 +90,7 @@ export function registerZmena(on: On, n: Nastaveni): void {
 		const r = z.stav === "overena" && (akce === "proslo" || akce === "vraceno") ? { zmena: z } : krok(z, akce, String(field(e, "vysledek") ?? ""));
 		if (!r.zmena) return refuse(r.chyba ?? "Nejde.");
 		await put($, n, r.zmena);
+		if (r.zmena.stav === "zrusena") return say(`Změna „${z.nazev}“ je zrušená, na zařízení se nic nezměnilo.`);
 		if (r.zmena.stav !== "overena") return say(stav(r.zmena));
 		const { den, cas } = await ted($);
 		try {

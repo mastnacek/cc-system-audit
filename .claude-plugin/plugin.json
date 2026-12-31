@@ -1,6 +1,6 @@
 {
   "name": "cc-system-audit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Bezpečnostní audit systému (Windows, Linux, NAS přes SSH) s pevným postupem, živým seznamem kroků a úkoly k opravě; schvalované změny v domácí síti s deníkem",
   "author": {
     "name": "mastnacek"

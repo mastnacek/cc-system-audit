@@ -44,6 +44,10 @@ Podle okolností posuň: notebook bez šifrování je horší než stolní poč�
 Časté omyly:
 - **KEV neuvádí verze.** Shoda názvu je otázka. Porovnej nainstalovanou verzi s rokem chyby a s nejnovější verzí; nález jen když je verze doopravdy stará, jinak `ok` s vysvětlením. Nevíš-li, řekni to.
 - **Balíčky distribuce** mívají opravu přenesenou do starší verze; rozhodují čekající bezpečnostní aktualizace.
+- **SSH klíče** posuzuj podle použití v záznamech, ne podle popisku: ten je jen poznámka. K odebrání navrhni klíč, který v záznamech není ani jednou, a uveď, od kdy záznamy sahají. Klíč, který se používá, nenavrhuj odebrat; nevíš-li, čí je, napiš, ze kterého zařízení se hlásí, a zeptej se. Bez záznamů je použití `nezkontrolovano`.
+- **Vypnutí hesel v SSH** odřízne každého, kdo je pod „prihlaseni heslem“. V postupu ta zařízení vyjmenuj a nejdřív jim nastav klíč.
+- **Kontejner** (distrobox, toolbox, Docker) sdílí s počítačem síť, jádro a často i domovskou složku. Prázdné heslo a sudo bez hesla jsou v něm běžné. Co patří počítači, je `netyka_se`.
+- **Fedora Atomic** (rpm-ostree): rozhoduje datum obrazu u `Version`. Obraz starší než měsíc je nález, i když sběrač novější nevidí.
 - **Naslouchající port** není nález sám o sobě. Záleží na adrese, firewallu a na tom, k čemu služba je.
 - **Nedávno instalovaný program pro vzdálenou správu** nebo nová služba: neobviňuj, zeptej se uživatele v souhrnu, jestli je jeho.
 - **Aktualizace:** porovnej datum poslední bezpečnostní aktualizace s dneškem, i když seznam čekajících chybí.

@@ -11,6 +11,7 @@ na() { echo "@@NA $1"; }
 has() { command -v "$1" >/dev/null; }
 # Escapes markers in foreign text and says so when it cuts.
 s() { awk -v n="${1:-60}" '{sub(/^@@/," @@")} NR<=n{print} END{if(NR==0)print "(prazdny vystup)"; if(NR>n)print "(ZKRACENO: ukazano " n " z " NR " radku)"}'; }
+OSTREE=0; [ -e /run/ostree-booted ] && has rpm-ostree && OSTREE=1
 SYNO=0; [ -f /etc.defaults/VERSION ] && [ -d /usr/syno ] && SYNO=1
 
 programy() {
@@ -21,6 +22,39 @@ programy() {
   elif has apk; then apk info -v | sed 's/-\([0-9]\)/\t\1/'
   fi
   printf 'linux kernel\t%s\n' "$(uname -r)"
+}
+
+# Successful SSH logins as the system logged them, oldest first.
+ssh_zaznamy() {
+  # Old systemd prints "-- No entries --" even with -q: only a line naming sshd is a record.
+  if has journalctl && $R journalctl -q --no-pager -n1 -t sshd -t sshd-session | grep -q 'sshd.*\[[0-9]*\]:'; then $R journalctl -q --no-pager -o short-iso -t sshd -t sshd-session | grep 'sshd.*\[[0-9]*\]:'
+  else for f in /var/log/auth.log.1 /var/log/auth.log /var/log/secure; do $R test -r $f && $R cat $f; done | grep sshd; fi
+}
+
+# Every allowed SSH key with the device that really used it: the comment on a key is only a note and may be old.
+# One stream with a letter in front of each line: N neighbours, T Tailscale names, Z first record, L logins, F file, K key.
+klice() {
+  if ! has ssh-keygen; then echo "chybi ssh-keygen, pouziti klicu nejde dolozit"; fi
+  { has ip && ip neigh | sed 's/^/N /'; has tailscale && tailscale status | sed 's/^/T /'
+    ssh_zaznamy | awk 'NR==1{print "Z " ($1 ~ /^[0-9][0-9][0-9][0-9]-/ ? substr($1,1,10) : $1 " " $2)} / Accepted /{print "L " $0}'
+    for h in $(awk -F: '$7 !~ /(nologin|false)$/{print $6}' /etc/passwd | sort -u); do f=$h/.ssh/authorized_keys
+      if $R test -r $f; then echo "F $f: klicu s omezenim (from=, command=): $($R grep -cE '^[^#]*(from|command)="' $f)"
+        if has ssh-keygen; then $R cat $f | ssh-keygen -lf - | sed 's/^/K /'; else $R awk '!/^#/ && NF{print "K - - " $NF " -"}' $f; fi; fi; done; } | awk '
+    function kdo(a,  j, r) { r = a; if (a in jmeno) r = r " = " jmeno[a]
+      if (a in mac) for (j in mac) if (j != a && mac[j] == mac[a] && j !~ /:/) r = r " = stejna sitova karta jako " j
+      return r }
+    $1 == "N" { for (i = 2; i < NF; i++) if ($i == "lladdr") mac[$2] = $(i + 1); next }
+    $1 == "T" { if ($2 ~ /^[0-9]/) jmeno[$2] = "Tailscale " $3 " (" $5 ")"; next }
+    $1 == "Z" { od = substr($0, 3); print "zaznamy SSH sahaji od: " od; next }
+    $1 == "L" { for (i = 2; i < NF && $i != "Accepted"; i++); den = ($2 ~ /^[0-9][0-9][0-9][0-9]-/) ? substr($2, 1, 10) : $2 " " $3
+      ip = $(i + 5); sub(/%.*/, "", ip)
+      if ($(i + 1) == "publickey") { n[$NF]++; kdy[$NF] = den; odkud[$NF] = ip } else { h = $(i + 3) " z " ip; hn[h]++; hk[h] = den; hi[h] = ip }; next }
+    !bez && ($1 == "F" || $1 == "K") { bez = 1; if (od == "") print "ZAZNAMY SSH NEJSOU: pouziti klicu nejde posoudit" }
+    $1 == "F" { print substr($0, 3); next }
+    $1 == "K" { p = ""; for (i = 4; i < NF; i++) p = p $i " "
+      print "  " p $NF " | " (od == "" ? "pouziti nezname" : ($3 in n) ? "pouzit " n[$3] "x, naposledy " kdy[$3] " z " kdo(odkud[$3]) : "v zaznamech ani jednou") }
+    END { print "prihlaseni heslem:"; for (h in hn) print "  " h (kdo(hi[h]) == hi[h] ? "" : substr(kdo(hi[h]), length(hi[h]) + 1)) " " hn[h] "x, naposledy " hk[h] }'
+  echo "(konec seznamu klicu; cizi domovske slozky precte jen spravce: $([ $ROOT = 1 ] && echo prectene || echo NEPRECTENE))"
 }
 
 case "$KROK" in
@@ -40,6 +74,7 @@ aktualizace)
   elif has apt-get; then
     { l=/var/lib/apt/periodic/update-success-stamp; [ -e $l ] || l=/var/lib/apt/lists; echo "seznam balicku obnoven: $(date -r $l '+%F %H:%M')"
       apt-get -s -o Debug::NoLocking=1 dist-upgrade | awk '/^Inst/{n++; if(/[Ss]ecurity/){b++; print "BEZPECNOSTNI " $2 " " $3 " -> " $4}} END{print "celkem ceka: " n+0 ", z toho bezpecnostnich: " b+0}'; } | s 80
+  elif [ $OSTREE = 1 ]; then { echo "obraz systemu (rpm-ostree); stari poznas podle data u Version, dnes je $(date +%F):"; rpm-ostree status; } | s 60; na "novejsi obraz se bez stahovani zjistit neda"
   elif has dnf; then { dnf -q updateinfo list --security; echo "--- vse:"; dnf -q check-update | wc -l; } | s 80
   elif has pacman; then
     if has checkupdates; then { checkupdates; echo "--- arch-audit:"; if has arch-audit; then arch-audit -u; else echo "arch-audit neni nainstalovany"; fi; } | s 100; else na "chybi checkupdates (pacman-contrib)"; fi
@@ -49,10 +84,12 @@ aktualizace)
   c automaticke
   if [ $SYNO = 1 ]; then grep -Ei 'upgrade|autoupdate|smart' /etc/synoinfo.conf | s 20
   elif has apt-get; then { apt-config dump | grep -E 'Periodic::(Update-Package-Lists|Unattended-Upgrade) '; dpkg -l unattended-upgrades | tail -1; } | s
+  elif [ $OSTREE = 1 ]; then { echo "rpm-ostree politika: $(grep -E "^#?AutomaticUpdatePolicy" /etc/rpm-ostreed.conf || echo vychozi)"; echo "rpm-ostreed-automatic.timer: $(systemctl is-enabled rpm-ostreed-automatic.timer)"; } | s
   elif has systemctl; then { echo "casovace aktualizaci:"; systemctl list-timers --all --no-pager | grep -Ei 'dnf|packagekit|update|upgrade'; } | s
   else na "nelze zjistit"; fi
   c restart
   { [ -f /var/run/reboot-required ] && { echo "RESTART JE POTREBA"; cat /var/run/reboot-required.pkgs; } || echo "soubor reboot-required neni"
+    [ $OSTREE = 1 ] && { rpm-ostree status --pending-exit-77 >/dev/null; [ $? = 77 ] && echo "RESTART JE POTREBA: ceka pripraveny obraz" || echo "pripraveny obraz neceka"; }
     echo "bezi jadro: $(uname -r)"; echo "nainstalovana jadra: $(ls /lib/modules | tr '\n' ' ')"; } | s 30
   ;;
 zranitelnosti|podpora)
@@ -80,7 +117,7 @@ ucty)
   if [ $ROOT = 1 ]; then { echo "ucty s prazdnym heslem: $($R awk -F: '$2==""{print $1}' /etc/shadow | tr '\n' ' ')"; echo "ucty s heslem: $($R awk -F: '$2 ~ /^\$/{print $1}' /etc/shadow | tr '\n' ' ')"; grep -E '^PASS_(MAX|MIN)_DAYS' /etc/login.defs; grep -hE 'pam_(pwquality|cracklib|faillock|tally2)' /etc/pam.d/* | sort -u; } | s
   else na "/etc/shadow precte jen spravce"; fi
   c klice
-  { for h in $(awk -F: '$7 !~ /(nologin|false)$/{print $6}' /etc/passwd | sort -u); do f=$h/.ssh/authorized_keys; if $R test -r $f; then echo "$f:"; $R awk '!/^#/ && NF{print "  " $(NF>2?NF-2:1) " " $NF}' $f | sed 's/AAAA[A-Za-z0-9+\/=]*/<klic>/g'; fi; done; echo "(konec seznamu klicu; cizi domovske slozky precte jen spravce: $([ $ROOT = 1 ] && echo prectene || echo NEPRECTENE))"; } | s 60
+  klice | s 90
   ;;
 pristup)
   c porty

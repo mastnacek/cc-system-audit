@@ -8,13 +8,14 @@ const clean = (p: string) => p.replace(/\\/g, "/").replace(/^[A-Za-z]:/, "");
 
 type World = { files: Record<string, string>; uac: boolean; broken: Set<string>; fixed: boolean; argv: string[][]; panes: string[]; prompts: string[]; tools: string[]; elevated: string[] };
 
-function world(on: never): World {
+function world(on: never, box?: string): World {
 	const w: World = { files: {}, uac: true, broken: new Set(), fixed: false, argv: [], panes: [], prompts: [], tools: [], elevated: [] };
 	const hook = on as (event: string, fn: ($: never, e: never) => unknown) => void;
 	mock.clock(on, { now: Date.parse("2026-12-23T20:00:00Z") });
-	hook("env.get", (_$, e: { name: string }) => ({ value: { OS: "Windows_NT", USERPROFILE: "C:\\Users\\jan" }[e.name] }));
+	hook("env.get", (_$, e: { name: string }) => ({ value: (box ? { HOME: "/home/jan" } as Record<string, string> : { OS: "Windows_NT", USERPROFILE: "C:\\Users\\jan" } as Record<string, string>)[e.name] }));
 	hook("fs.read", (_$, e: { path: string }) => {
 		const p = clean(e.path);
+		if (p.endsWith("/collectors/linux.sh")) return { value: "# script" };
 		if (p.endsWith("/collectors/windows.ps1")) return { value: "# script" };
 		if (p.endsWith("/collectors/spravce.ps1")) return { value: "# spravce" };
 		const key = p.replace(/\/[^/]+\/\.\.\//, "/");
@@ -35,9 +36,12 @@ function world(on: never): World {
 		w.argv.push(e.argv);
 		const stdin = e.init?.stdin ?? "";
 		const out = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: "", isStdoutTruncated: false, isStderrTruncated: false } });
+		if (box && e.argv[0] === "uname") return out("Linux\n");
+		if (box && stdin.includes("KONTEJNER")) return out(`KONTEJNER ${box}\n`);
+		if (box && !stdin.startsWith("KROK=")) return out("MA-PRAVA\n");
 		if (stdin.startsWith("$Skript=")) return out(w.uac ? "SPUSTENO 77 C:\\ProgramData\\cc-system-audit-0\n" : "ODMITNUTO zruseno uzivatelem\n");
 		if (stdin.startsWith("Remove-Item")) return out("");
-		const krok = /(?:\$Krok=|audit-0' )'(\w+)(?:\.txt)?'/.exec(stdin)?.[1] ?? "";
+		const krok = /(?:\$Krok='|audit-0' '|^KROK=)(\w+)/.exec(stdin)?.[1] ?? "";
 		if (stdin.includes("audit-0'")) w.elevated.push(krok);
 		const step = STEPS.find((s) => s.id === krok);
 		const body = krok === "zranitelnosti" || krok === "podpora"
@@ -184,4 +188,15 @@ test("a step that cannot be collected ends as unchecked, never as ok", async ($,
 	const claim = submission("identita", evidence);
 	expect(await call("audit_submit", { ...claim, kontroly: claim.kontroly.map((c) => ({ ...c, verdikt: "ok", dukaz: "vše v pořádku" })) })).toContain("neúplný");
 	expect(await call("audit_submit", claim)).toContain("uzavřen");
+});
+
+test("in a container the audit says it does not see the computer and keeps its own history", async ($, on) => {
+	const w = world(on as never, "Vyvoj-box");
+	const { h, call } = drive($);
+	await h.session.start({ cwd: "/", surface: "terminal", isInteractive: true });
+	const start = await call("audit_start", { cil: "local" });
+	expect(start).toContain("POZOR: tato relace běží v kontejneru „Vyvoj-box“");
+	expect(start).toContain("tento počítač (kontejner Vyvoj-box)");
+	expect(Object.keys(w.files).some((p) => p.includes("/local-kontejner-vyvoj-box/"))).toBe(true);
+	expect(await call("audit_collect", { krok: "identita" })).toContain("hodnota system");
 });

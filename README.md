@@ -15,12 +15,15 @@ Say "zkontroluj tento počítač" or "udělej audit spravce@192.168.0.10", or ru
 | `/system-audit ne 2`, `ne vse` | declines tasks, approved ones too |
 | `/system-audit stop` | drops a running audit and unlocks the shell |
 
+In a container (distrobox, toolbox, Docker) the audit says so and sees only the container. To audit the computer, run Claude Code in a terminal on the computer itself.
+
 ## The procedure
 
 Eleven steps, 31 checks, always in this order: identity, updates, vulnerabilities, end of support, protection, accounts, network access, autostart, data and backups, traces of compromise, hardware and performance.
 
 - **Evidence** is collected by fixed read-only scripts (`collectors/`), run by the plugin. While the audit runs, the agent's own Bash, PowerShell, Edit and Write are locked.
 - **Each step must answer every check** as `ok`, `nalez` (finding), `nezkontrolovano` (not checked) or `netyka_se` (not applicable). A quote is compared with the evidence word for word. Where the evidence is incomplete, `ok` is refused.
+- **SSH keys** are listed with the device that used them and when, from the system's own log, so a dead key can be told from one in daily use.
 - **Findings** carry severity, evidence, impact, steps, command, way back and how to verify. After the audit they become tasks.
 - **Only you approve tasks**, in the panel or by the command. Approving all asks for confirmation, and an approval can be taken back until the repair starts. A task closes only after the check was run again.
 - **The next audit** of the same machine says what is new, what stays and what was fixed.

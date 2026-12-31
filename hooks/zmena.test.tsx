@@ -114,6 +114,14 @@ test("one change goes from the map to the diary, and only the person lets it tou
 	expect(await call("zmena_start", { nazev: "Další" })).toContain("(zalozena)");
 });
 
+test("a dropped change says that nothing changed", { options }, async ($, on) => {
+	world(on as never);
+	const { call } = await drive($);
+	await call("zmena_start", { nazev: "Kodi" });
+	expect(await call("zmena_krok", { akce: "zrusit" })).toContain("nic nezměnilo");
+	expect(await call("zmena_stav")).toContain("Žádná změna");
+});
+
 test("a second change on the same day shares the heading", { options }, async ($, on) => {
 	const w = world(on as never);
 	const { call, command } = await drive($);

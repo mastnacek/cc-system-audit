@@ -9,7 +9,7 @@ import type { EngineInterface, On } from "claude-code";
 import { atom, read, update } from "claude-code";
 import type { Audit, Task } from "../../../types";
 import { dropElevated, elevate, rightsFor } from "../../shared/admin";
-import { collect, detectOs } from "../../shared/collect";
+import { collect, detectOs, kontejner } from "../../shared/collect";
 import { collectError, compare, currentStep, fixError, makeTasks, newSteps, readSubmission, setStep, setTask } from "../../shared/engine";
 import { isQuoted, present } from "../../shared/evidence";
 import type { Evidence } from "../../shared/evidence";
@@ -32,7 +32,7 @@ async function put($: EngineInterface, a: Audit): Promise<void> {
 }
 
 const targetOf = (a: Audit) => {
-	const t = parseTarget(a.cil === "tento počítač" ? "local" : a.cil.replace(/^WSL /, "wsl:"));
+	const t = parseTarget(a.cil.startsWith("tento počítač") ? "local" : a.cil.replace(/^WSL /, "wsl:"));
 	if ("chyba" in t) throw new Error(t.chyba);
 	return t;
 };
@@ -63,12 +63,13 @@ export function registerWorkflow(on: On): void {
 		if ("chyba" in os) return refuse(os.chyba);
 		const rights = await rightsFor($, target, os.os);
 		if ("chyba" in rights && field(e, "bez_spravce") !== true) return refuse(`${rights.chyba}\n\nNeúplný audit (bez_spravce) spusť jen když o něj uživatel výslovně požádá.`);
+		const box = await kontejner($, target, os.os);
 		const now = new Date(await $.clock.now()).toISOString();
 		const id = now.slice(0, 19).replace(/[:T]/g, "-");
-		const a: Audit = { id, cil: targetName(target), os: os.os, slozka: `${await rootDir($)}/${slug(target)}/${id}`, zacatek: now.slice(0, 16).replace("T", " "), faze: "audit", kroky: newSteps(), ukoly: [], ...("spravce" in rights && rights.spravce ? { spravce: rights.spravce } : {}) };
+		const a: Audit = { id, cil: box ? `${targetName(target)} (kontejner ${box})` : targetName(target), os: os.os, slozka: `${await rootDir($)}/${slug(target)}${box ? `-kontejner-${box.toLowerCase()}` : ""}/${id}`, zacatek: now.slice(0, 16).replace("T", " "), faze: "audit", kroky: newSteps(), ukoly: [], ...("spravce" in rights && rights.spravce ? { spravce: rights.spravce } : {}) };
 		await put($, a);
 		await $.ui.open({ id: PANE, title: "Audit systému" });
-		return say(`Audit začal: ${a.cil} (${a.os}, cíl ${targetKey(target)}, ${"chyba" in rights ? "BEZ práv správce" : "s právy správce"}). ${STEPS.length} kroků, ${TOTAL_CHECKS} kontrol, pořadí je pevné:\n${STEPS.map((s, i) => `${i + 1}. ${s.id} – ${s.nazev}: ${s.kontroly.map((c) => c.id).join(", ")}`).join("\n")}\n\nDalší: audit_collect krok=${STEPS[0]?.id}`);
+		return say(`${box ? `POZOR: tato relace běží v kontejneru „${box}“. Audit uvidí jen kontejner, ne počítač, na kterém běží. Chtěl-li uživatel prověřit počítač, řekni mu to hned: ať zruší audit příkazem /system-audit stop a spustí Claude Code v terminálu přímo na počítači.\n\n` : ""}Audit začal: ${a.cil} (${a.os}, cíl ${targetKey(target)}, ${"chyba" in rights ? "BEZ práv správce" : "s právy správce"}). ${STEPS.length} kroků, ${TOTAL_CHECKS} kontrol, pořadí je pevné:\n${STEPS.map((s, i) => `${i + 1}. ${s.id} – ${s.nazev}: ${s.kontroly.map((c) => c.id).join(", ")}`).join("\n")}\n\nDalší: audit_collect krok=${STEPS[0]?.id}`);
 	});
 
 	on("tool.call", { tool: "mcp__cc-system-audit__audit_collect" }, async ($, e) => {

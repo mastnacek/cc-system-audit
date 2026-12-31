@@ -32,6 +32,14 @@ export async function detectOs($: EngineInterface, t: Target): Promise<{ os: Os 
 	}
 }
 
+/** The container this session runs in, by name: it sees neither the host's users, services nor updates. */
+export async function kontejner($: EngineInterface, t: Target, os: Os): Promise<string | undefined> {
+	if (t.druh !== "local" || os !== "linux") return undefined;
+	const script = 'if [ -f /run/.containerenv ]; then n=$(sed -n \'s/^name="\\(.*\\)"$/\\1/p\' /run/.containerenv); echo "KONTEJNER ${n:-podman}"; elif [ -f /.dockerenv ]; then echo "KONTEJNER $(hostname)"; fi\n';
+	const r = await $.process.run(shellFor(t, os), { stdin: script, timeoutMs: 30_000 }).catch(() => undefined);
+	return /^KONTEJNER ([A-Za-z0-9][A-Za-z0-9._-]{0,60})$/m.exec(r?.stdout ?? "")?.[1];
+}
+
 export async function collect($: EngineInterface, t: Target, os: Os, krok: string, spravce?: Elevated): Promise<Record<string, Evidence>> {
 	const step = stepOf(krok);
 	if (!step) throw new Error(`neznámý krok ${krok}`);
