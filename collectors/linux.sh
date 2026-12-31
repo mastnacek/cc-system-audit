@@ -32,13 +32,14 @@ ssh_zaznamy() {
 }
 
 # Every allowed SSH key with the device that really used it: the comment on a key is only a note and may be old.
-# A login name is chosen by the caller and gets into the log, so only a message that begins with "Accepted" counts.
+# A login name is chosen by the caller and gets into the log, so only a line whose program is sshd
+# and whose message begins with "Accepted" counts.
 # One stream with a letter in front of each line: N neighbours, T Tailscale names, Z first record, L logins, F file, K key.
 klice() {
   if ! has ssh-keygen; then echo "chybi ssh-keygen, pouziti klicu nejde dolozit"; fi
   { has ip && ip neigh | sed 's/^/N /'; has tailscale && tailscale status | sed 's/^/T /'
-    ssh_zaznamy | awk '{ den = ($1 ~ /^[0-9][0-9][0-9][0-9]-/) ? substr($1, 1, 10) : $1 " " $2 } NR == 1 { print "Z " den }
-      match($0, /sshd(-session)?\[[0-9]+\]: /) { m = substr($0, RSTART + RLENGTH); gsub(/ /, "_", den)
+    ssh_zaznamy | awk '!match($0, /^([A-Z][a-z][a-z] +[0-9]+ [0-9:]+|[0-9][0-9][0-9][0-9]-[^ ]+) [^ ]+ sshd(-session)?\[[0-9]+\]: /) { next }
+      { m = substr($0, RLENGTH + 1); den = ($1 ~ /^[0-9][0-9][0-9][0-9]-/) ? substr($1, 1, 10) : $1 " " $2; if (!z++) print "Z " den; gsub(/ /, "_", den)
         if (m ~ /^Accepted [a-z\/-]+ for [^ ]+ from [0-9A-Fa-f.:]+(%[^ ]+)? port [0-9]+ ssh2/) { split(m, a, " "); print "L", den, a[2], a[4], a[6], (a[2] == "publickey" ? a[11] : "-") } }'
     for h in $(awk -F: '$7 !~ /(nologin|false)$/{print $6}' /etc/passwd | sort -u); do f=$h/.ssh/authorized_keys
       if $R test -r $f; then echo "F $f: klicu s omezenim (from=, command=): $($R grep -cE '^[^#]*(from|command)="' $f)"
