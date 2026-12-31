@@ -4,7 +4,9 @@ export type Evidence = { text: string; nedostupne?: string };
 export type Collected = { kontroly: Record<string, Evidence>; mistni: Record<string, string[]>; uplne: boolean };
 
 const SECRETS: readonly [RegExp, string][] = [
+	[/((?:pass(?:word|wd)?|heslo|token|secret)\s*(?:[*_`]{1,3}\s*[=:]?|[=:]\s*[*_`]{1,3}|\|)\s*)(?!<)[^\s|]+/gi, "$1<skryto>"],
 	[/((?:pass(?:word|wd|phrase)?|heslo|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)["']?\s*[=:]\s*|--?(?:password|passwd|token|secret|api-key)[= ]+)(?!<)("[^"]*"|'[^']*'|[^\s"',;]+)/gi, "$1<skryto>"],
+	[/(\bsshpass\s+-p\s*|\bcurl\b[^\n]*?\s(?:-u|--user)\s*[^\s:]+:|\bAuthorization:\s*(?:Bearer|Basic)\s+|\b_?sid=|\bsynouser\s+--(?:add|setpw)\s+\S+\s+)(?!<)("[^"]*"|'[^']*'|[^\s"'&]+)/gi, "$1<skryto>"],
 	[/(\w+:\/\/[^\s:/@]+:)[^\s@/]+@/g, "$1<skryto>@"],
 	[/\b(?:gh[pousr]_|github_pat_|sk-|xox[abprs]-|AKIA|eyJ)[A-Za-z0-9_.-]{12,}/g, "<skryto>"],
 ];

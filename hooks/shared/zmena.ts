@@ -36,12 +36,19 @@ export function readNavrh(input: Record<string, unknown>): { navrh?: ZmenaNavrh;
 export const otisk = (z: Zmena): string => JSON.stringify([z.id, z.nazev, z.navrh ?? null]);
 
 /** A new or changed proposal always waits for a new approval. */
-export const propose = (z: Zmena, navrh: ZmenaNavrh): Zmena => ({ ...z, navrh, stav: "navrzena" });
+export const propose = (z: Zmena, navrh: ZmenaNavrh): Zmena => ({ ...z, navrh, stav: "navrzena", souhlas: false });
+
+/** A change from an earlier session that failed its test: touching the machine again needs a new approval. */
+export const cekaNaVraceni = (z: Zmena): boolean => z.stav === "neprosla" && z.souhlas !== true;
+
+/** May commands change the machine now? */
+export const smiMenit = (z: Zmena): boolean => z.souhlas === true && (z.stav === "provadi" || z.stav === "neprosla");
 
 /** The person's decision about the text they saw. Only the panel and the typed command call this. */
 export function approve(z: Zmena, videny: string, ano: boolean): Zmena {
 	if (videny !== otisk(z)) return z;
-	if (z.stav === "navrzena") return { ...z, stav: ano ? "schvalena" : "zrusena" };
+	if (z.stav === "navrzena") return ano ? { ...z, stav: "schvalena", souhlas: true } : { ...z, stav: "zrusena" };
+	if (cekaNaVraceni(z)) return ano ? { ...z, souhlas: true } : z;
 	return z.stav === "schvalena" && !ano ? { ...z, stav: "zrusena" } : z;
 }
 
@@ -73,7 +80,8 @@ export function krok(z: Zmena, akce: string, text: string): { zmena?: Zmena; chy
 }
 
 /** A change read back from disk: an approval never survives, an unfinished change does. */
-export function obnov(z: Zmena): Zmena | undefined {
+export function obnov(ulozena: Zmena): Zmena | undefined {
+	const z: Zmena = { ...ulozena, souhlas: false };
 	if (z.stav === "uzavrena" || z.stav === "zrusena") return undefined;
 	if (z.stav === "schvalena") return { ...z, stav: "navrzena" };
 	return z.stav === "provadi" ? { ...z, stav: "provedena" } : z;
@@ -90,7 +98,7 @@ export function denik(z: Zmena, cas: string): string {
 		...n.prikazy.map((p) => `- **Příkaz:** \`${p}\``),
 		`- **Dopad:** ${n.dopad}`,
 		`- **Zkouška:** ${n.zkouska} Před: ${n.pred} Po: ${z.po ?? "neprovedena"}`,
-		`- **Výsledek:** ${z.vysledek ?? z.stav}, schváleno majitelem`,
+		`- **Výsledek:** ${z.vysledek ?? z.stav}, ${z.souhlas ? "schváleno majitelem" : "dokončeno v pozdější relaci, souhlas z ní není doložený"}`,
 		`- **Jak vrátit:** ${n.navrat}`,
 	].join("\n");
 }

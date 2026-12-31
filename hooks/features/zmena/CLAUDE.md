@@ -25,5 +25,6 @@ Změny v domácí síti se dělaly ad hoc a deník se psal zpětně. Řez drží
 
 ## Pasti
 
-- Souhlas se z disku nikdy neobnoví, změna v půlce ano.
+- Souhlas (`souhlas`) se z disku nikdy neobnoví, změna v půlce ano; k jejímu vrácení je potřeba nový.
+- Nedokončená změna se na začátku relace jen ohlásí. Načte ji až `zmena_stav` nebo `zmena_start`, jinak by stráž brzdila jiné projekty.
 - Bez nastavené složky se řez vůbec nezapojí.

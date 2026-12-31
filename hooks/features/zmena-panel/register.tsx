@@ -7,7 +7,7 @@ import { atom, read, update } from "claude-code";
 import type { Zmena } from "../../../types";
 import { uloz } from "../../shared/projekt";
 import type { Nastaveni } from "../../shared/projekt";
-import { approve, otisk, postup } from "../../shared/zmena";
+import { approve, cekaNaVraceni, otisk, postup } from "../../shared/zmena";
 
 const zmenaAtom = atom({ plugin: "cc-system-audit", key: "zmena" } as const, null, { shape: "zmena-1" });
 const ZNAK = { hotovo: "☑", ted: "▶", ceka: "☐" } as const;
@@ -22,10 +22,19 @@ async function rozhodni($: EngineInterface, slozka: string, videny: string, ano:
 
 async function tlacitko($: EngineInterface, slozka: string, videny: string, ano: boolean): Promise<void> {
 	const z = await rozhodni($, slozka, videny, ano);
-	if (z?.stav === "schvalena") await $.prompt.submit({ text: "Pokračuj ve schválené změně podle zmena_stav." });
+	if (ano && z?.souhlas) await $.prompt.submit({ text: "Pokračuj ve schválené změně podle zmena_stav." });
+}
+
+/** The proposal as text, where the panel does not fit on the screen. */
+function vypis(z: Zmena): string {
+	const v = z.navrh;
+	if (!v) return z.nazev;
+	return [`Zařízení: ${v.zarizeni}`, `Změna: ${v.co}`, `Dopad: ${v.dopad}`, ...v.prikazy.map((p) => `Příkaz: ${p}`), `Jak vrátit: ${v.navrat}`, ...(v.citlive ? [`Může odříznout přístup. Druhá cesta: ${v.druhaCesta ?? ""}`] : [])].join("\n");
 }
 
 export function registerZmenaPanel(on: On, n: Nastaveni): void {
+	let videne = ""; // the proposal last put before the person's eyes; the typed approval holds only for it
+
 	on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
 		const z = await read($, zmenaAtom);
 		if (!z || z.stav === "uzavrena" || z.stav === "zrusena" || e.props.hasSurvey) return next(e);
@@ -41,6 +50,7 @@ export function registerZmenaPanel(on: On, n: Nastaveni): void {
 		if (!z) return <Text dimColor>Žádná změna v síti není otevřená.</Text>;
 		const navrh = z.navrh;
 		const videny = otisk(z);
+		videne = videny;
 		const radek = (nazev: string, text: string) => <Text key={nazev}>{`${nazev}: ${text}`}</Text>;
 		return (
 			<Box flexDirection="column" overflowY="scroll" borderStyle="round" borderColor="claude" paddingX={1} width={e.props.bodyColumns}>
@@ -71,6 +81,12 @@ export function registerZmenaPanel(on: On, n: Nastaveni): void {
 						<Button key="ne" onPress={() => tlacitko($, n.slozka, videny, false)}>Nechat být</Button>
 					</Box>
 				) : null}
+				{cekaNaVraceni(z) ? (
+					<Box flexDirection="column" marginTop={1}>
+						<Text color="warning">Změna je z dřívější relace. Vrátit ji zpět podle „Jak vrátit“?</Text>
+						<Button key="vratit" onPress={() => tlacitko($, n.slozka, videny, true)}>Schválit vrácení</Button>
+					</Box>
+				) : null}
 				{z.stav === "schvalena" ? <Box marginTop={1}><Button key="ne" onPress={() => tlacitko($, n.slozka, videny, false)}>Vzít zpět</Button></Box> : null}
 			</Box>
 		);
@@ -84,8 +100,12 @@ export function registerZmenaPanel(on: On, n: Nastaveni): void {
 		if (slovo === "") return { text: `Změna „${z.nazev}“: ${z.stav}` };
 		if (slovo !== "ok" && slovo !== "ne") return { text: "Použití: /zmena | ok | ne" };
 		if (e.origin.kind !== "composer") return { text: "Schvaluje jen uživatel, tlačítkem v panelu nebo příkazem napsaným v terminálu." };
+		if (slovo === "ok" && (z.stav === "navrzena" || cekaNaVraceni(z)) && videne !== otisk(z)) {
+			videne = otisk(z);
+			return { text: `Tohle schvaluješ:\n${vypis(z)}\n\nSouhlasíš-li, napiš /zmena ok ještě jednou.` };
+		}
 		const po = await rozhodni($, n.slozka, otisk(z), slovo === "ok");
-		return { text: po?.stav === "schvalena" ? `Schváleno: ${po.navrh?.co ?? po.nazev}` : po?.stav === "zrusena" ? "Změna zrušena, nic se nezměnilo." : `Teď není co schvalovat (${po?.stav ?? "nic"}).` };
+		return { text: slovo === "ok" && po?.souhlas ? `Schváleno: ${po.navrh?.co ?? po.nazev}` : po?.stav === "zrusena" ? "Změna zrušena, nic se nezměnilo." : `Teď není co schvalovat (${po?.stav ?? "nic"}).` };
 	});
 }
 

@@ -2,7 +2,7 @@
 
 import { expect, test } from "claude-code/testing";
 import type { Zmena } from "../../types";
-import { approve, denik, krok, obnov, otisk, postup, propose, readNavrh } from "./zmena";
+import { approve, denik, krok, obnov, otisk, postup, propose, readNavrh, smiMenit } from "./zmena";
 
 const input = { zarizeni: "Televize", co: "Kodi čte jinou složku", dopad: "Televize přestane zapisovat", navrat: "Vrátit původní složku", zkouska: "Pustit film", pred: "Film hraje", prikazy: [], citlive: false };
 const nova: Zmena = { id: "z1", nazev: "Kodi", zacatek: "2026-01-02 10:00", stav: "zalozena" };
@@ -64,6 +64,11 @@ test("after a restart the approval is gone, but a change under way still waits f
 	expect(obnov(po(schvalena(), "zacit"))?.stav).toBe("provedena");
 	expect(obnov(po(navrzena(), "zrusit"))).toBeUndefined();
 	expect(obnov(nova)?.stav).toBe("zalozena");
+	const spatna = po(po(po(schvalena(), "zacit"), "provedeno"), "neproslo", "Nehraje");
+	expect(smiMenit(spatna)).toBe(true);
+	const zpet = obnov(spatna) as Zmena;
+	expect(smiMenit(zpet)).toBe(false);
+	expect(smiMenit(approve(zpet, otisk(zpet), true))).toBe(true);
 });
 
 test("the diary entry says what, the result and the way back", () => {

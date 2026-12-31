@@ -51,8 +51,8 @@ export type ZmenaNavrh = {
 	rozhodnuti?: string;
 };
 
-/** One change in the home network, from the map to the diary. */
-export type Zmena = { id: string; nazev: string; zacatek: string; stav: ZmenaStav; navrh?: ZmenaNavrh; po?: string; vysledek?: string };
+/** One change in the home network, from the map to the diary. `souhlas`: the person approved it in this session. */
+export type Zmena = { id: string; nazev: string; zacatek: string; stav: ZmenaStav; navrh?: ZmenaNavrh; po?: string; vysledek?: string; souhlas?: boolean };
 
 declare module "claude-code" {
 	interface PluginState {

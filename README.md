@@ -56,7 +56,7 @@ Every change goes the same way: map and diary, decision (three options and free 
 | `/zmena` | opens the panel |
 | `/zmena ok`, `/zmena ne` | approves or drops the change |
 
-With `stroje` set (addresses of the NAS, router and so on), a shell command to them passes during an open change only when it reads or once the approved change is under way. With no change open nothing is blocked; the command is noted in `data/prikazy.log`. This helps against forgetting. It is not a security boundary: a script, an SSH alias or a click in a browser goes around it.
+With `stroje` set (addresses of the NAS, router and so on), a shell command to them passes during an open change only when it reads or once the approved change is under way. With no change open nothing is blocked; the machine and the program names are noted in `data/prikazy.log`, never the arguments. This helps against forgetting. It is not a security boundary: a script, an SSH alias or a click in a browser goes around it.
 
 ## Limits
 

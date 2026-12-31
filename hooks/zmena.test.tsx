@@ -63,7 +63,7 @@ const navrh = { zarizeni: "Televize", co: "Kodi čte jinou složku", dopad: "Nic
 
 test("one change goes from the map to the diary, and only the person lets it touch the machine", { options }, async ($, on) => {
 	const w = world(on as never);
-	const { call, bash, command, pane } = await drive($);
+	const { h, call, bash, command, pane } = await drive($);
 	expect(w.tools).toContain("zmena_start");
 	expect(await call("zmena_navrh", navrh)).toContain("Žádná změna");
 	const start = await call("zmena_start", { nazev: "Kodi" });
@@ -74,12 +74,18 @@ test("one change goes from the map to the diary, and only the person lets it tou
 	expect(await bash("ssh nas.test 'ls /data'")).toBeUndefined();
 	expect(await bash("ssh nas.test 'rm /data/x'")).toContain("může zařízení změnit");
 	expect(await bash("rm /tmp/x")).toBeUndefined();
+	const vstup = async () => (await h.tool.call({ tool: "mcp__dc__interact_with_process", pid: 1, input: "rm x" })).deny;
+	expect(await vstup()).toBeUndefined();
+	await h.tool.call({ tool: "mcp__dc__start_process", command: "ssh nas.test" });
+	expect(await vstup()).toContain("může držet spojení");
 
 	expect(await call("zmena_navrh", navrh)).toContain("Čeká se na schválení");
 	expect(await call("zmena_krok", { akce: "zacit" })).toContain("neschválil");
 	for (const kind of ["plugin", "sdk", "peer", "bridge"]) expect(await command("ok", kind)).toContain("Schvaluje jen uživatel");
 
 	// An approval belongs to one text: the changed proposal waits again.
+	expect(await command("ok")).toContain("Tohle schvaluješ");
+	expect(await call("zmena_stav")).toContain("(navrzena)");
 	expect(await command("ok")).toContain("Schváleno");
 	expect(await call("zmena_stav")).toContain("(schvalena)");
 	await call("zmena_navrh", { ...navrh, co: "Kodi čte třetí složku" });
@@ -114,6 +120,7 @@ test("a second change on the same day shares the heading", { options }, async ($
 	for (const nazev of ["První", "Druhá"]) {
 		await call("zmena_start", { nazev });
 		await call("zmena_navrh", navrh);
+		await command("ok");
 		expect(await command("ok")).toContain("Schváleno");
 		await call("zmena_krok", { akce: "zacit" });
 		await call("zmena_krok", { akce: "provedeno" });
@@ -127,9 +134,12 @@ test("a second change on the same day shares the heading", { options }, async ($
 
 test("a new session keeps the change but not the approval", { options }, async ($, on) => {
 	const z = { id: "z", nazev: "Kodi", zacatek: "x", stav: "schvalena", navrh: { ...navrh, prikazy: [], citlive: false } };
-	world(on as never, { "/projekt/data/otevrena-zmena.json": JSON.stringify(z) });
-	const { call } = await drive($);
+	const w = world(on as never, { "/projekt/data/otevrena-zmena.json": JSON.stringify(z) });
+	const { call, bash } = await drive($);
+	expect(w.toasts.join()).toContain("není dokončená");
+	expect(await bash("rsync -a x/ nas.test:/x/")).toBeUndefined(); // another project works on
 	expect(await call("zmena_stav")).toContain("(navrzena)");
+	expect(await bash("rsync -a x/ nas.test:/x/")).toContain("může zařízení změnit");
 	expect(await call("zmena_krok", { akce: "zacit" })).toContain("neschválil");
 });
 
@@ -151,4 +161,26 @@ test("without a project folder nothing of the network part is there", async ($, 
 	expect(w.tools.filter((t) => t.startsWith("zmena")).length).toBe(0);
 	expect(await bash("ssh nas.test 'rm x'")).toBeUndefined();
 	expect(w.files["/projekt/data/prikazy.log"]).toBeUndefined();
+});
+
+test("a change that failed in an earlier session is neither overwritten nor touched without a new approval", { options }, async ($, on) => {
+	const z = { id: "z", nazev: "Kodi", zacatek: "x", stav: "neprosla", souhlas: true, navrh: { ...navrh, prikazy: [], citlive: false } };
+	const w = world(on as never, { "/projekt/data/otevrena-zmena.json": JSON.stringify(z) });
+	const { call, bash, pane } = await drive($);
+	expect(await call("zmena_start", { nazev: "Nová" })).toContain("nedokončená změna");
+	expect(await bash("ssh nas.test 'rm x'")).toContain("může zařízení změnit");
+	const ui = await pane();
+	await ui.press({ key: "vratit" });
+	await ui.unmount();
+	expect(await bash("ssh nas.test 'rm x'")).toBeUndefined();
+	expect(await call("zmena_krok", { akce: "vraceno", vysledek: "Hraje" })).toContain("uzavřená");
+	w.files["/projekt/data/otevrena-zmena.json"] = "{poškozeno";
+	expect(await call("zmena_start", { nazev: "Nová" })).toContain("nejde přečíst");
+});
+
+test("passwords from the map never reach the model", { options }, async ($, on) => {
+	world(on as never, { "/projekt/NAS_map.md": "**Heslo:** Tajne1\n| heslo | Tajne2 |\ncurl -u jan:Tajne3 x\nAuthorization: Bearer Tajne4\nsshpass -p Tajne5 ssh x\n?_sid=Tajne6\nsynouser --add jan Tajne7" });
+	const { call } = await drive($);
+	const t = await call("zmena_start", { nazev: "Kodi" });
+	expect(/Tajne\d/.exec(t)?.[0]).toBeUndefined();
 });

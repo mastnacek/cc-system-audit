@@ -12,7 +12,7 @@ export type Nastaveni = { slozka: string; stroje: string[] };
 export function nastaveni(options: unknown): Nastaveni | undefined {
 	const o = (typeof options === "object" && options !== null ? options : {}) as Record<string, unknown>;
 	const slozka = typeof o["slozka"] === "string" ? o["slozka"].trim().replace(/\\/g, "/").replace(/\/+$/, "") : "";
-	const stroje = typeof o["stroje"] === "string" ? o["stroje"].split(/[\s,;]+/).filter((s) => s !== "") : [];
+	const stroje = typeof o["stroje"] === "string" ? o["stroje"].toLowerCase().split(/[\s,;]+/).filter((s) => s !== "") : [];
 	return slozka ? { slozka, stroje } : undefined;
 }
 
@@ -57,14 +57,16 @@ export async function uloz($: EngineInterface, slozka: string, z: Zmena): Promis
 
 /** The change an earlier session left open, without its approval. */
 export async function nactiOtevrenou($: EngineInterface, slozka: string): Promise<Zmena | undefined> {
-	const t = await text($, otevrena(slozka));
-	if (t === undefined) return undefined;
+	const path = otevrena(slozka);
+	if (!(await $.fs.exists(path))) return undefined;
+	let z: Zmena | undefined;
 	try {
-		const z = JSON.parse(t) as Zmena;
-		return typeof z?.id === "string" && typeof z.stav === "string" ? obnov(z) : undefined;
+		z = JSON.parse(await $.fs.read(path)) as Zmena;
 	} catch {
-		return undefined;
+		z = undefined;
 	}
+	if (typeof z?.id !== "string" || typeof z.nazev !== "string" || typeof z.stav !== "string") throw new Error(`${path} nejde přečíst; může v něm být nedokončená změna, uživatel ať se na něj podívá`);
+	return obnov(z);
 }
 
 const PRIKAZU = 500;
