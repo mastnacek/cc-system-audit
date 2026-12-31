@@ -27,16 +27,19 @@ programy() {
 # Successful SSH logins as the system logged them, oldest first.
 ssh_zaznamy() {
   # Old systemd prints "-- No entries --" even with -q: only a line naming sshd is a record.
-  if has journalctl && $R journalctl -q --no-pager -n1 -t sshd -t sshd-session | grep -q 'sshd.*\[[0-9]*\]:'; then $R journalctl -q --no-pager -o short-iso -t sshd -t sshd-session | grep 'sshd.*\[[0-9]*\]:'
+  if has journalctl && $R journalctl -q --no-pager -n1 _UID=0 -t sshd -t sshd-session | grep -q 'sshd.*\[[0-9]*\]:'; then $R journalctl -q --no-pager -o short-iso _UID=0 -t sshd -t sshd-session | grep 'sshd.*\[[0-9]*\]:'
   else for f in /var/log/auth.log.1 /var/log/auth.log /var/log/secure; do $R test -r $f && $R cat $f; done | grep sshd; fi
 }
 
 # Every allowed SSH key with the device that really used it: the comment on a key is only a note and may be old.
+# A login name is chosen by the caller and gets into the log, so only a message that begins with "Accepted" counts.
 # One stream with a letter in front of each line: N neighbours, T Tailscale names, Z first record, L logins, F file, K key.
 klice() {
   if ! has ssh-keygen; then echo "chybi ssh-keygen, pouziti klicu nejde dolozit"; fi
   { has ip && ip neigh | sed 's/^/N /'; has tailscale && tailscale status | sed 's/^/T /'
-    ssh_zaznamy | awk 'NR==1{print "Z " ($1 ~ /^[0-9][0-9][0-9][0-9]-/ ? substr($1,1,10) : $1 " " $2)} / Accepted /{print "L " $0}'
+    ssh_zaznamy | awk '{ den = ($1 ~ /^[0-9][0-9][0-9][0-9]-/) ? substr($1, 1, 10) : $1 " " $2 } NR == 1 { print "Z " den }
+      match($0, /sshd(-session)?\[[0-9]+\]: /) { m = substr($0, RSTART + RLENGTH); gsub(/ /, "_", den)
+        if (m ~ /^Accepted [a-z\/-]+ for [^ ]+ from [0-9A-Fa-f.:]+(%[^ ]+)? port [0-9]+ ssh2/) { split(m, a, " "); print "L", den, a[2], a[4], a[6], (a[2] == "publickey" ? a[11] : "-") } }'
     for h in $(awk -F: '$7 !~ /(nologin|false)$/{print $6}' /etc/passwd | sort -u); do f=$h/.ssh/authorized_keys
       if $R test -r $f; then echo "F $f: klicu s omezenim (from=, command=): $($R grep -cE '^[^#]*(from|command)="' $f)"
         if has ssh-keygen; then $R cat $f | ssh-keygen -lf - | sed 's/^/K /'; else $R awk '!/^#/ && NF{print "K - - " $NF " -"}' $f; fi; fi; done; } | awk '
@@ -46,9 +49,8 @@ klice() {
     $1 == "N" { for (i = 2; i < NF; i++) if ($i == "lladdr") mac[$2] = $(i + 1); next }
     $1 == "T" { if ($2 ~ /^[0-9]/) jmeno[$2] = "Tailscale " $3 " (" $5 ")"; next }
     $1 == "Z" { od = substr($0, 3); print "zaznamy SSH sahaji od: " od; next }
-    $1 == "L" { for (i = 2; i < NF && $i != "Accepted"; i++); den = ($2 ~ /^[0-9][0-9][0-9][0-9]-/) ? substr($2, 1, 10) : $2 " " $3
-      ip = $(i + 5); sub(/%.*/, "", ip)
-      if ($(i + 1) == "publickey") { n[$NF]++; kdy[$NF] = den; odkud[$NF] = ip } else { h = $(i + 3) " z " ip; hn[h]++; hk[h] = den; hi[h] = ip }; next }
+    $1 == "L" { den = $2; gsub(/_/, " ", den); ip = $5; sub(/%.*/, "", ip)
+      if ($3 == "publickey") { n[$6]++; kdy[$6] = den; odkud[$6] = ip } else { h = $4 " z " ip; hn[h]++; hk[h] = den; hi[h] = ip }; next }
     !bez && ($1 == "F" || $1 == "K") { bez = 1; if (od == "") print "ZAZNAMY SSH NEJSOU: pouziti klicu nejde posoudit" }
     $1 == "F" { print substr($0, 3); next }
     $1 == "K" { p = ""; for (i = 4; i < NF; i++) p = p $i " "
