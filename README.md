@@ -45,6 +45,19 @@ SSH uses your keys and `~/.ssh/config`. The plugin never enters a password and n
 - The full list of installed programs does not: it is matched locally and only the matches are shown.
 - CISA KEV, endoflife.date and NÚKIB are downloaded as whole public lists, so no request says what you have installed.
 
+## Changes in a home network
+
+Optional, off until you set a folder in the plugin's options (`slozka`). The folder is yours and private: `NAS_map.md` (what is stored where), `ukoly.md` (tasks), `zmeny.md` (diary). The plugin holds nothing about your household.
+
+Every change goes the same way: map and diary, decision (three options and free text), test before, your approval, one change, the same test after, diary entry. The panel shows the seven steps and the exact text you approve; an edited proposal needs a new approval. A change does not close without the test after it and the entry.
+
+| Command | What it does |
+|---|---|
+| `/zmena` | opens the panel |
+| `/zmena ok`, `/zmena ne` | approves or drops the change |
+
+With `stroje` set (addresses of the NAS, router and so on), a shell command to them passes during an open change only when it reads or once the approved change is under way. With no change open nothing is blocked; the command is noted in `data/prikazy.log`. This helps against forgetting. It is not a security boundary: a script, an SSH alias or a click in a browser goes around it.
+
 ## Limits
 
 It reads configuration and state; it is not an antivirus, a penetration test or proof that a machine is clean. KEV names no versions, so matches are judged by the model. A compromised machine can lie to any script that runs on it. macOS is not supported.

@@ -1,10 +1,26 @@
 {
   "name": "cc-system-audit",
-  "version": "0.2.1",
-  "description": "Bezpečnostní audit systému (Windows, Linux, NAS přes SSH) s pevným postupem, živým seznamem kroků a úkoly k opravě",
-  "author": { "name": "mastnacek" },
+  "version": "0.3.0",
+  "description": "Bezpečnostní audit systému (Windows, Linux, NAS přes SSH) s pevným postupem, živým seznamem kroků a úkoly k opravě; schvalované změny v domácí síti s deníkem",
+  "author": {
+    "name": "mastnacek"
+  },
   "homepage": "https://github.com/mastnacek/cc-system-audit",
   "repository": "https://github.com/mastnacek/cc-system-audit",
   "license": "MIT",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "slozka": {
+      "type": "directory",
+      "title": "Složka domácí sítě",
+      "description": "Složka s NAS_map.md, zmeny.md a ukoly.md. Prázdné = postup změn v síti je vypnutý.",
+      "required": false
+    },
+    "stroje": {
+      "type": "string",
+      "title": "Hlídané stroje",
+      "description": "Adresy a jména NAS, routeru a dalších zařízení, oddělené čárkou.",
+      "required": false
+    }
+  }
 }

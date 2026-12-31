@@ -10,6 +10,8 @@ Bezpečnostní audit systému (Windows, Linux, NAS přes SSH) s postupem, který
 - Úkoly schvaluje jen člověk (tlačítko nebo napsaný příkaz), žádný nástroj modelu.
 - Seznam programů (`@@LOCAL`) nejde modelu ani do sítě; veřejné seznamy se stahují celé.
 - SSH nikdy nepřijme neznámý klíč stroje ani se neptá na heslo.
+- Repozitář je veřejný: žádná skutečná adresa, jméno ani cesta z domácnosti, ani v testech. Data jsou ve složce z nastavení `slozka`.
+- Změnu schvaluje jen člověk a jen text, který viděl. Souhlas se z disku neobnovuje.
 - Nová kontrola = řádek v `hooks/shared/schema.ts` **a** stejné id v obou sběračích.
 
 ## Příkazy
@@ -44,5 +46,10 @@ types/index.d.ts      kontrakt $.state — jediné místo, kde se řezy potkají
 - `lock` — během auditu zamkne Bash, PowerShell, Edit a Write
 - `panel` — kroky a úkoly na obrazovce, schvalovací tlačítka, řádek nad promptem
 - `command` — `/system-audit`: panel, schválení, zrušení
+- `zmena` — nástroje `zmena_*`: postup jedné změny v domácí síti a zápis deníku
+- `zmena-panel` — kroky změny, schválení, `/zmena`
+- `straz` — hlídá příkazy na stroje z nastavení `stroje`
 
-Ve `shared/`: `schema` (kroky a kontroly), `engine` (pravidla bez `$`), `evidence`, `admin` (práva správce), `intel` (KEV, endoflife.date, NÚKIB), `collect`, `target`, `store`, `report`.
+Poslední tři se zapojí, jen když je nastavená `slozka`.
+
+Ve `shared/`: `schema` (kroky a kontroly), `engine` (pravidla bez `$`), `evidence`, `admin` (práva správce), `intel` (KEV, endoflife.date, NÚKIB), `collect`, `target`, `store`, `report`, `zmena` (pravidla změny), `projekt` (soubory domácí sítě), `prikaz` (čte příkaz, nebo mění?).

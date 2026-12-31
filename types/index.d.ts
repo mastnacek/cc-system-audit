@@ -33,12 +33,34 @@ export type Audit = {
 	spravce?: Elevated;
 };
 
+export type ZmenaStav = "zalozena" | "navrzena" | "schvalena" | "provadi" | "provedena" | "overena" | "neprosla" | "uzavrena" | "zrusena";
+
+/** What the person approves: one change, how to undo it and how to tell that everything still works. */
+export type ZmenaNavrh = {
+	zarizeni: string;
+	co: string;
+	dopad: string;
+	navrat: string;
+	zkouska: string;
+	/** What the test showed before the change. */
+	pred: string;
+	prikazy: string[];
+	/** Can cut off access: firewall, SSH, SMB, accounts, VPN. */
+	citlive: boolean;
+	druhaCesta?: string;
+	rozhodnuti?: string;
+};
+
+/** One change in the home network, from the map to the diary. */
+export type Zmena = { id: string; nazev: string; zacatek: string; stav: ZmenaStav; navrh?: ZmenaNavrh; po?: string; vysledek?: string };
+
 declare module "claude-code" {
 	interface PluginState {
 		"cc-system-audit": {
 			audit: Shaped<Audit | null>;
 			/** The panel waits for a second press before it approves every task. */
 			potvrdit: boolean;
+			zmena: Shaped<Zmena | null>;
 		};
 	}
 }
