@@ -12,6 +12,7 @@ Bezpečnostní audit systému (Windows, Linux, NAS přes SSH) s postupem, který
 - SSH nikdy nepřijme neznámý klíč stroje ani se neptá na heslo.
 - Repozitář je veřejný: žádná skutečná adresa, jméno ani cesta z domácnosti, ani v testech. Data jsou ve složce z nastavení `slozka`.
 - Změnu schvaluje jen člověk a jen text, který viděl. Souhlas se z disku neobnovuje.
+- Skill se nesmí jmenovat jako příkaz (`/zmena`, `/system-audit`): napsaný příkaz by otevřel skill. Hlídá `vsa-check.sh`.
 - Nová kontrola = řádek v `hooks/shared/schema.ts` **a** stejné id v obou sběračích.
 
 ## Příkazy

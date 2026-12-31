@@ -1,6 +1,7 @@
 ---
-name: zmena
+name: zmena-v-siti
 description: Jedna změna v domácí síti od mapy po zápis do deníku - NAS, router, AdGuard, televize, účty, práva, složky, zálohy, firewall. Drží postup zkouška před, tři možnosti k rozhodnutí, schválení uživatelem, změna, zkouška po, deník. Použij VŽDY, než navrhneš nebo provedeš jakoukoli úpravu na NAS, routeru nebo zařízení v domácí síti, i když vypadá malá. Spouštěče - "změň na NASu", "nastav router", "zakaž účet", "vytvoř složku na NASu", "uprav AdGuard", "nastav televizi", "kam mám dát zálohu".
+user-invocable: false
 ---
 
 # Změna v domácí síti

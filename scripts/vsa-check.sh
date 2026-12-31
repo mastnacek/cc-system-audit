@@ -7,7 +7,7 @@
 #   hooks/shared/**             sdílené jádro (technika bez obchodní logiky, hluboké moduly)
 #
 # Výstup: každé porušení jako "soubor:řádek: zpráva", exit 1; jinak "VSA OK (<n> files)".
-# Kontrolují se všechny *.ts a *.tsx pod hooks/ kromě *.test.ts.
+# Kontrolují se všechny *.ts a *.tsx pod hooks/ kromě *.test.ts a jména skillů proti příkazům.
 set -euo pipefail
 
 ROOT="$(realpath -m "$(dirname "${BASH_SOURCE[0]}")/..")"
@@ -104,6 +104,20 @@ for file in "${FILES[@]}"; do
       report "$file" "${match%%:*}" 'použití "$.http.fetch" mimo hooks/shared (síť je úkol sdíleného jádra)'
     done <<<"${FETCHES[$file]:-}"
   fi
+done
+
+# --- Pravidlo 4: skill se nesmí jmenovat jako příkaz pluginu ---------------
+# Proč: napsaný /zmena ok pak otevřel stejnojmenný skill místo schválení.
+mapfile -t COMMANDS < <(grep -hoE 'command\.register\(\{ name: "[^"]+"' "${FILES[@]}" | sed -E 's/.*"([^"]+)"$/\1/')
+((${#COMMANDS[@]})) || report hooks 0 "nenalezen žádný registrovaný příkaz, kontrola jmen nic neověřila"
+for skill in skills/*/SKILL.md; do
+  name="$(sed -n 's/^name: *//p' "$skill" | head -1)"
+  dir="${skill#skills/}"; dir="${dir%/SKILL.md}"
+  for command in "${COMMANDS[@]}"; do
+    if [[ "$name" == "$command" || "$dir" == "$command" ]]; then
+      report "$skill" 2 "skill se jmenuje stejně jako příkaz /$command"
+    fi
+  done
 done
 
 if ((violations > 0)); then
